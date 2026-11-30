@@ -41,7 +41,16 @@ The app listens on `http://localhost:8080`. Confirm it's responding:
 curl "http://localhost:8080/greeting?item=mug"
 ```
 
-If an OTLP collector is already listening on `localhost:4317`/`localhost:4318` (for example, an Elastic Agent configured as an OTel Collector, or a local OpenTelemetry Collector), the agent finds it with no further configuration. Otherwise, set `OTEL_EXPORTER_OTLP_ENDPOINT` to point at your collector or Elastic endpoint.
+By default, the agent sends data over OTLP/HTTP to `localhost:4318`. If an OTLP collector is already listening there (for example, an Elastic Agent configured as an OTel Collector, or a local OpenTelemetry Collector), no further configuration is needed. Otherwise, set `OTEL_EXPORTER_OTLP_ENDPOINT` to point at your collector or Elastic endpoint. Sending directly to an Elastic endpoint also requires an API key:
+
+```bash
+OTEL_SERVICE_NAME=java-monitor-demo \
+OTEL_EXPORTER_OTLP_ENDPOINT=https://<your-elastic-otlp-endpoint> \
+OTEL_EXPORTER_OTLP_HEADERS="Authorization=ApiKey <your-api-key>" \
+  java -javaagent:./elastic-otel-javaagent-<version>.jar -jar build/libs/java-monitor-demo-1.0.0.jar
+```
+
+If nothing is listening at the configured endpoint, the app still works normally, but the agent periodically logs export errors. This is expected.
 
 ## Endpoints
 
