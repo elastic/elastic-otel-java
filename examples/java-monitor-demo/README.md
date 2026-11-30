@@ -35,6 +35,12 @@ OTEL_SERVICE_NAME=java-monitor-demo \
   java -javaagent:./elastic-otel-javaagent-<version>.jar -jar build/libs/java-monitor-demo-1.0.0.jar
 ```
 
+The app listens on `http://localhost:8080`. Confirm it's responding:
+
+```bash
+curl "http://localhost:8080/greeting?item=mug"
+```
+
 If an OTLP collector is already listening on `localhost:4317`/`localhost:4318` (for example, an Elastic Agent configured as an OTel Collector, or a local OpenTelemetry Collector), the agent finds it with no further configuration. Otherwise, set `OTEL_EXPORTER_OTLP_ENDPOINT` to point at your collector or Elastic endpoint.
 
 ## Endpoints
