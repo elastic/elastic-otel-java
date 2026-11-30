@@ -4,6 +4,14 @@ A small Spring Boot app instrumented with the Elastic Distribution of OpenTeleme
 
 This example is the companion app for the [Monitor a Java application](https://www.elastic.co/docs/solutions/observability/get-started/other-tutorials/tutorial-monitor-java-application) tutorial, which walks through sending its data to Elastic and diagnosing the failure end-to-end. Use this README if you just want to build and run the app on its own.
 
+## Prerequisites
+
+- JDK 17 or later.
+- `curl` and `bash`, for downloading the agent and generating traffic.
+- Docker (optional), only for [Run with Docker](#run-with-docker).
+
+Run all commands from the `examples/java-monitor-demo` directory.
+
 ## Build
 
 ```bash
