@@ -22,7 +22,7 @@ This produces `build/libs/java-monitor-demo-1.0.0.jar`.
 
 ## Install the EDOT Java agent
 
-Download the agent jar from Maven Central, picking the [latest release](https://github.com/elastic/elastic-otel-java/releases/latest):
+Download the agent jar from Maven Central. Replace `<version>` with the [latest release](https://github.com/elastic/elastic-otel-java/releases/latest) number, without the leading `v` (for example, `1.14.0`):
 
 ```bash
 curl -L -O https://repo1.maven.org/maven2/co/elastic/otel/elastic-otel-javaagent/<version>/elastic-otel-javaagent-<version>.jar
