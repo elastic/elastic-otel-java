@@ -145,3 +145,18 @@ jobs:
         with:
           # We also compile the test-classes, even though we are skipping the tests
           command: "./gradlew :instrumentation:muzzle"
+
+  # Builds every example in the 'examples' folder, they are standalone gradle builds that are not
+  # part of the main build. New examples are discovered automatically by .ci/build-examples.sh
+  examples-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build examples
+        run: ./.ci/build-examples.sh

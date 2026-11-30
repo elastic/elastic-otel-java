@@ -7,10 +7,8 @@ repositories {
   mavenCentral()
 }
 
-java {
-  toolchain {
-    languageVersion.set(JavaLanguageVersion.of(8))
-  }
+tasks.compileJava {
+  options.release.set(8)
 }
 
 dependencies {
