@@ -60,9 +60,19 @@ If nothing is listening at the configured endpoint, the app still works normally
 
 Items available: `mug`, `t-shirt`, `sticker-pack`.
 
-## Find and fix the failure
+## Generate traffic
 
-`/error` returns `503` by default: the simulated pricing service is disabled. Stop the app, then restart it with `PRICING_SERVICE_ENABLED=true`:
+In a second terminal, while the app is running:
+
+```bash
+bash scripts/generate-traffic.sh [host:port]
+```
+
+Defaults to `localhost:8080` and sends a steady mix of normal, slow, and failing requests every couple of seconds. Stop it with `Ctrl+C`.
+
+## Fix the failure
+
+`/error` returns `503` by default: the simulated pricing service is disabled. To learn how to diagnose this from traces, metrics, and logs, follow the [tutorial](https://www.elastic.co/docs/solutions/observability/get-started/other-tutorials/tutorial-monitor-java-application). To apply the fix, stop the app, then restart it with `PRICING_SERVICE_ENABLED=true`:
 
 ```bash
 OTEL_SERVICE_NAME=java-monitor-demo \
@@ -71,14 +81,6 @@ PRICING_SERVICE_ENABLED=true \
 ```
 
 `/error` now returns `200` with a price. In a real app this would be a code or config fix; here it's a single environment variable so the scenario stays simple and repeatable.
-
-## Generate traffic
-
-```bash
-./scripts/generate-traffic.sh [host:port]
-```
-
-Defaults to `localhost:8080` and sends a steady mix of normal, slow, and failing requests every couple of seconds. Stop it with `Ctrl+C`.
 
 ## Run with Docker
 
