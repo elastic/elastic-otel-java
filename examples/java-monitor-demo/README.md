@@ -84,12 +84,17 @@ PRICING_SERVICE_ENABLED=true \
 
 ## Run with Docker
 
+Build the jar first (`./gradlew bootJar`), because the Dockerfile copies `build/libs/java-monitor-demo-1.0.0.jar` into the image. The image doesn't bundle the EDOT Java agent, so mount the agent jar you downloaded and attach it with `JAVA_TOOL_OPTIONS`:
+
 ```bash
 docker build -t java-monitor-demo .
 docker run -p 8080:8080 \
+  --add-host=host.docker.internal:host-gateway \
+  -v "$(pwd)/elastic-otel-javaagent-<version>.jar:/agent/elastic-otel-javaagent.jar:ro" \
+  -e JAVA_TOOL_OPTIONS="-javaagent:/agent/elastic-otel-javaagent.jar" \
   -e OTEL_SERVICE_NAME=java-monitor-demo \
   -e OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318 \
   java-monitor-demo
 ```
 
-The Dockerfile expects `build/libs/java-monitor-demo-1.0.0.jar` to already exist, so run `./gradlew bootJar` first. It doesn't bundle the EDOT Java agent. Add it with a `-javaagent` flag in a custom image, or attach it via your container platform's Java agent injection if available.
+The `--add-host` flag makes `host.docker.internal` resolve on Linux. Docker Desktop provides it already. The collector on the host must listen on `0.0.0.0` (not only `localhost`), because the container connects through the Docker bridge network. To apply the `/error` fix in the container, add `-e PRICING_SERVICE_ENABLED=true` to the `docker run` command.
