@@ -72,7 +72,7 @@ Defaults to `localhost:8080` and sends a steady mix of normal, slow, and failing
 
 ## Fix the failure
 
-`/error` returns `503` by default: the simulated pricing service is disabled. To learn how to diagnose this from traces, metrics, and logs, follow the [tutorial](https://www.elastic.co/docs/solutions/observability/get-started/other-tutorials/tutorial-monitor-java-application). To apply the fix, stop the app, then restart it with `PRICING_SERVICE_ENABLED=true`:
+`/error` returns `503` by default: the simulated pricing service is disabled. To learn how to diagnose this from traces, metrics, and logs, follow the [tutorial](https://www.elastic.co/docs/solutions/observability/get-started/other-tutorials/tutorial-monitor-java-application). To apply the fix, stop the app, then restart it with `PRICING_SERVICE_ENABLED=true`. If you're sending to a remote endpoint, carry `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` over to this restart too, otherwise telemetry falls back to `localhost`:
 
 ```bash
 OTEL_SERVICE_NAME=java-monitor-demo \

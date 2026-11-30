@@ -10,12 +10,6 @@ group = "co.elastic.tutorial"
 version = "1.0.0"
 description = "Sample Spring Boot app for the Elastic Observability Java monitoring tutorial"
 
-java {
-  toolchain {
-    languageVersion.set(JavaLanguageVersion.of(17))
-  }
-}
-
 repositories {
   mavenCentral()
 }
@@ -27,4 +21,10 @@ dependencies {
 
 application {
   mainClass.set("co.elastic.tutorial.javamonitor.JavaMonitorDemoApplication")
+}
+
+tasks {
+  compileJava {
+    options.release.set(17)
+  }
 }

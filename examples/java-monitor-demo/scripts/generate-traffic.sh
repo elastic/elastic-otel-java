@@ -2,7 +2,7 @@
 # Generates a steady mix of normal, slow, and failing requests against the
 # java-monitor-demo app, so there's always traffic to look at in Kibana.
 #
-# Usage: ./generate-traffic.sh [host:port] [requests-per-cycle-of-each-kind]
+# Usage: bash scripts/generate-traffic.sh [host:port]
 #
 # Defaults to localhost:8080 and 1 request of each kind every ~2 seconds.
 # Stop with Ctrl+C.
