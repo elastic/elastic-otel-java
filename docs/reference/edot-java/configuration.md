@@ -249,6 +249,7 @@ Limitations:
 - ability to skip server certificate is not supported
 - dynamic configuration is not supported
 - universal profiling integration is not supported
+- duration options must be set as a number of milliseconds (for example `min_duration: 5`), string values like `5ms` are not supported
 - while the declarative configuration is GA, the actual configuration can still contain options that are in-development or experimental. However, the features configured in the provided configuration are tested and supported.
 
 A [declarative configuration example file](https://github.com/elastic/elastic-otel-java/blob/main/custom/src/main/resources/co/elastic/otel/config.yaml) specific to that version of the agent can be extracted from the agent jar using the following command: `java -jar /path/to/agent.jar --default-config-yaml`
