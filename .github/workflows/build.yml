@@ -157,15 +157,21 @@ jobs:
     steps:
       - name: Check jdk-matrix result
         env:
-          RESULT: ${{ needs.jdk-matrix.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
           RUN_TESTS: ${{ needs.changes.outputs.run-tests }}
+          MATRIX_RESULT: ${{ needs.jdk-matrix.result }}
         run: |
-          echo "jdk-matrix result: $RESULT (tests required: $RUN_TESTS)"
-          if [[ "$RUN_TESTS" == "true" ]]; then
-            [[ "$RESULT" == "success" ]] || exit 1
+          echo "changes result: $CHANGES_RESULT (tests required: '$RUN_TESTS')"
+          echo "jdk-matrix result: $MATRIX_RESULT"
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo "::error::changes job did not succeed, unable to tell if tests were required"
+            exit 1
+          fi
+          if [[ "$RUN_TESTS" == "false" ]]; then
+            # the matrix is only allowed to be skipped on purpose: only documentation/examples changed
+            [[ "$MATRIX_RESULT" == "skipped" ]] || exit 1
           else
-            # skipped on purpose, only documentation/examples changed
-            [[ "$RESULT" == "skipped" ]] || exit 1
+            [[ "$MATRIX_RESULT" == "success" ]] || exit 1
           fi
 
   muzzle-check:
