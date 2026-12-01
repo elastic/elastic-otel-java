@@ -65,7 +65,9 @@ Items available: `mug`, `t-shirt`, `sticker-pack`.
 In a second terminal, while the app is running:
 
 ```bash
-bash scripts/generate-traffic.sh [host:port]
+# optionally pass host:port as argument
+# ./scripts/generate-traffic.sh localhost:8080
+./scripts/generate-traffic.sh
 ```
 
 Defaults to `localhost:8080` and sends a steady mix of normal, slow, and failing requests every couple of seconds. Stop it with `Ctrl+C`.
