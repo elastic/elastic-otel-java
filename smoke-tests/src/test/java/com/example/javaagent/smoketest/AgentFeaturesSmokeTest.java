@@ -46,8 +46,7 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
           // Capture messaging headers
           // Header name IS case-sensitive, syntax may be limited by implementation, for example JMS
           // requires it to be a valid java identifier.
-          container.addEnv(
-              "OTEL_INSTRUMENTATION_COMMON_MESSAGING_HEADERS_INCLUDED", "My_Header");
+          container.addEnv("OTEL_INSTRUMENTATION_COMMON_MESSAGING_HEADERS_INCLUDED", "My_Header");
         });
   }
 
