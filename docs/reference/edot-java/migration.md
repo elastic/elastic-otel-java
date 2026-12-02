@@ -198,7 +198,7 @@ Replace the Elastic `capture_headers` option with the following options:
 - `otel.instrumentation.http.server.capture-response-headers` for HTTP server response
 - `otel.instrumentation.http.client.capture-request-headers` for HTTP client request
 - `otel.instrumentation.http.client.capture-response-headers` for HTTP client response
-- `otel.instrumentation.messaging.experimental.capture-headers` for messaging
+- `otel.instrumentation.common.messaging.headers.included` for messaging
 
 The `capture_headers` option is dynamically adjustable, while the `otel.*` options are statically set by startup and cannot be subsequently adjusted.
 
