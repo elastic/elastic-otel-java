@@ -119,4 +119,11 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
                     .containsEntry(
                         "messaging.header.My_Header", attributeArrayValue("my-header-value")));
   }
+
+
+
+  @Test
+  void httpRequestBodyCapture() {
+    throw new IllegalStateException("TODO implement this test");
+  }
 }
