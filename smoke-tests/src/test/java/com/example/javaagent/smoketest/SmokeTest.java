@@ -424,18 +424,6 @@ abstract class SmokeTest {
     return attributes;
   }
 
-  protected static String bytesToHex(byte[] bytes) {
-    StringBuilder sb = new StringBuilder();
-    for (int i = 0; i < bytes.length; i++) {
-      String part = Integer.toHexString((bytes[i] & 0xFF));
-      if (part.length() < 2) {
-        sb.append('0');
-      }
-      sb.append(part);
-    }
-    return sb.toString();
-  }
-
   protected void doRequest(String url, IOConsumer<Response> responseHandler) {
     doRequest(url, Collections.emptyMap(), responseHandler);
   }
