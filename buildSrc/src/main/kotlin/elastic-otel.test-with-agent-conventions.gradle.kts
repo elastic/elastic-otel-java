@@ -17,7 +17,7 @@ dependencies {
   catalog.findLibrary("opentelemetryInstrumentationAlphaBom").ifPresent {
     upstreamAgentForTesting(platform(it))
   }
-  upstreamAgentForTesting("io.opentelemetry.javaagent:opentelemetry-agent-for-testing")
+  upstreamAgentForTesting("io.opentelemetry.javaagent:opentelemetry-javaagent-for-testing")
   agentExtension(project(":agentextension"))
 }
 
