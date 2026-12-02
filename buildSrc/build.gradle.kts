@@ -9,7 +9,7 @@ repositories {
     // maven central snapshots for upstream opentelemetry
     maven {
         name = "mavenCentralSnapshots"
-        url = uri("https://oss.sonatype.org/content/repositories/snapshots")
+        url = uri("https://central.sonatype.com/repository/maven-snapshots/")
     }
 }
 
