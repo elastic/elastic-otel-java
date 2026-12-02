@@ -1,6 +1,7 @@
 
 pluginManagement {
     repositories {
+        mavenLocal()
         gradlePluginPortal()
         maven {
             name = "mavenCentralSnapshots"
