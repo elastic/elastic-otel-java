@@ -65,6 +65,11 @@ public class ElasticAutoConfigurationCustomizerProvider
   static final String STACKTRACE_LEGACY2_DURATION =
       "elastic.otel.java.span.stacktrace.min.duration";
 
+  // request body capture
+  private static final String EDOT_CAPTURE_BODY_PREFIX = "elastic.otel.capture_body.";
+  private static final String OTEL_CAPTURE_REQUEST_BODY_PREFIX =
+      "otel.instrumentation.servlet.experimental.capture-request-body.";
+
   // messaging headers capture, option renamed in upstream 3.0
   static final String MESSAGING_HEADERS_OTEL =
       "otel.instrumentation.common.messaging.headers.included";
@@ -125,6 +130,7 @@ public class ElasticAutoConfigurationCustomizerProvider
         configProperties.getBoolean(ConfigLoggingAgentListener.LOG_THE_CONFIG, true));
     indyInstrumentation(config, configProperties);
     messagingHeaders(config, configProperties);
+    captureBody(config, configProperties);
 
     return config;
   }
@@ -212,6 +218,34 @@ public class ElasticAutoConfigurationCustomizerProvider
         warnLegacyOption(MESSAGING_HEADERS_LEGACY, MESSAGING_HEADERS_OTEL);
         config.put(MESSAGING_HEADERS_OTEL, legacy);
       }
+    }
+  }
+
+  private static void captureBody(Map<String, String> config, ConfigProperties configProperties) {
+    // maps the EDOT 'elastic.otel.capture_body.*' options to the upstream servlet instrumentation
+    // options, an explicit upstream option set by the user has precedence.
+    mapOption(
+        config,
+        configProperties,
+        EDOT_CAPTURE_BODY_PREFIX + "enabled",
+        OTEL_CAPTURE_REQUEST_BODY_PREFIX + "enabled");
+    mapOption(
+        config,
+        configProperties,
+        EDOT_CAPTURE_BODY_PREFIX + "max_size",
+        OTEL_CAPTURE_REQUEST_BODY_PREFIX + "max-size");
+    mapOption(
+        config,
+        configProperties,
+        EDOT_CAPTURE_BODY_PREFIX + "media_types",
+        OTEL_CAPTURE_REQUEST_BODY_PREFIX + "media-types.included");
+  }
+
+  private static void mapOption(
+      Map<String, String> config, ConfigProperties configProperties, String from, String to) {
+    String value = configProperties.getString(from);
+    if (value != null && configProperties.getString(to) == null) {
+      config.put(to, value);
     }
   }
 

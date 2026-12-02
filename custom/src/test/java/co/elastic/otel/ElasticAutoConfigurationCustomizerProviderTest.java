@@ -195,7 +195,7 @@ class ElasticAutoConfigurationCustomizerProviderTest {
         .containsEntry(
             "otel.instrumentation.servlet.experimental.capture-request-body.max-size", "4096")
         .containsEntry(
-            "otel.instrumentation.servlet.experimental.capture-request-body.media-types",
+            "otel.instrumentation.servlet.experimental.capture-request-body.media-types.included",
             "text/plain,application/json");
   }
 
