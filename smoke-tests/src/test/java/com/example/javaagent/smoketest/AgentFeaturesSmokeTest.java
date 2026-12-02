@@ -47,6 +47,8 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
           // Header name IS case-sensitive, syntax may be limited by implementation, for example JMS
           // requires it to be a valid java identifier.
           container.addEnv("OTEL_INSTRUMENTATION_COMMON_MESSAGING_HEADERS_INCLUDED", "My_Header");
+          // enable HTTP request body capture
+          container.addEnv("ELASTIC_OTEL_CAPTURE_BODY_ENABLED", "true");
         });
   }
 

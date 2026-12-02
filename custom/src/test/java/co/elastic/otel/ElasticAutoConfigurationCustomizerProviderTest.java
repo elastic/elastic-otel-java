@@ -57,6 +57,10 @@ class ElasticAutoConfigurationCustomizerProviderTest {
     assertThat(config)
         .describedAs("edot default sampler when not set by user")
         .containsEntry("otel.traces.sampler", "experimental_composite_parentbased_traceidratio");
+
+    assertThat(config).describedAs("does not enable http request body capture by default")
+        .doesNotContainKey("elastic.otel.capture_body.enabled")
+        .doesNotContainKey("otel.instrumentation.servlet.experimental.capture-request-body.enabled");
   }
 
   @Test
@@ -169,4 +173,19 @@ class ElasticAutoConfigurationCustomizerProviderTest {
         .containsEntry(DeploymentAttributes.DEPLOYMENT_ENVIRONMENT_NAME, "new")
         .containsEntry("other", "other");
   }
+
+  @Test
+  void httpBodyCaptureOptionMapping() {
+    Map<String, String> userConfig = new HashMap<>();
+    userConfig.put("elastic.otel.capture_body.enabled", "true");
+    userConfig.put("elastic.otel.capture_body.max_size", "4096");
+    userConfig.put("elastic.otel.capture_body.media_types", "text/plain,application/json");
+    Map<String, String> config =
+        propertiesCustomizer(DefaultConfigProperties.createFromMap(userConfig));
+    assertThat(config)
+        .containsEntry("otel.instrumentation.servlet.experimental.capture-request-body.enabled", "true")
+        .containsEntry("otel.instrumentation.servlet.experimental.capture-request-body.max-size", "4096")
+        .containsEntry("otel.instrumentation.servlet.experimental.capture-request-body.media-types", "text/plain,application/json");
+  }
+
 }
