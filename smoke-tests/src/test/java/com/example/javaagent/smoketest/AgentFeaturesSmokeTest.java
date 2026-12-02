@@ -58,7 +58,7 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
 
   @Test
   void spanCodeStackTrace() {
-    doRequest(getUrl("/health"), okResponseBody("Alive!"));
+    getRequest(containerUrl("/health"), okResponseBody("Alive!"));
 
     List<ExportTraceServiceRequest> traces = waitForTraces();
     List<Span> spans = getSpans(traces).toList();
@@ -76,7 +76,7 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
   void httpHeaderCapture() {
     Map<String, String> headers = new HashMap<>();
     headers.put("Hello", "World!");
-    doRequest(getUrl("/health"), headers, okResponseBody("Alive!"));
+    getRequest(containerUrl("/health"), headers, okResponseBody("Alive!"));
 
     List<ExportTraceServiceRequest> traces = waitForTraces();
     List<Span> spans = getSpans(traces).toList();
@@ -95,10 +95,10 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
 
   @Test
   void messagingHeaderCapture() {
-    doRequest(
-        getUrl("/messages/send/sync-queue?headerName=My_Header&headerValue=my-header-value"),
+    getRequest(
+        containerUrl("/messages/send/sync-queue?headerName=My_Header&headerValue=my-header-value"),
         okResponse());
-    doRequest(getUrl("/messages/receive/sync-queue"), okResponse());
+    getRequest(containerUrl("/messages/receive/sync-queue"), okResponse());
 
     List<ExportTraceServiceRequest> traces = waitForTraces();
     List<Span> spans = getSpans(traces).toList();
@@ -119,8 +119,6 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
                     .containsEntry(
                         "messaging.header.My_Header", attributeArrayValue("my-header-value")));
   }
-
-
 
   @Test
   void httpRequestBodyCapture() {

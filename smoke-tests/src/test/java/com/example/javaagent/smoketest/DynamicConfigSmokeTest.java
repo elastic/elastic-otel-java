@@ -53,13 +53,13 @@ class DynamicConfigSmokeTest extends TestAppSmokeTest {
 
   @AfterEach
   public void endTest() {
-    doRequest(getUrl("/dynamicconfig/reset"), okResponseBody("reset"));
+    getRequest(containerUrl("/dynamicconfig/reset"), okResponseBody("reset"));
   }
 
   @Test
   public void flipSending() throws IOException {
-    doRequest(getUrl("/health"), okResponseBody("Alive!"));
-    doRequest(getUrl("/dynamicconfig/flipSending"), okResponseBody("stopped"));
+    getRequest(containerUrl("/health"), okResponseBody("Alive!"));
+    getRequest(containerUrl("/dynamicconfig/flipSending"), okResponseBody("stopped"));
 
     // the first flip-sending request should not be part of the exported traces anymore
     List<ExportTraceServiceRequest> traces = waitForTraces();
@@ -68,8 +68,8 @@ class DynamicConfigSmokeTest extends TestAppSmokeTest {
 
     clearBackend();
 
-    doRequest(getUrl("/health"), okResponseBody("Alive!"));
-    doRequest(getUrl("/dynamicconfig/flipSending"), okResponseBody("restarted"));
+    getRequest(containerUrl("/health"), okResponseBody("Alive!"));
+    getRequest(containerUrl("/dynamicconfig/flipSending"), okResponseBody("restarted"));
     // During /health, the sending should still have been disabled, /flipSending should be recorded
     traces = waitForTraces();
     spans = getSpans(traces).toList();

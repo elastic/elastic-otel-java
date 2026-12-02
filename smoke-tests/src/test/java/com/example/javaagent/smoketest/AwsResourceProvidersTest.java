@@ -218,7 +218,7 @@ public class AwsResourceProvidersTest extends TestAppSmokeTest {
   }
 
   private void testResourceProvider(ResourceAttributesCheck check) {
-    doRequest(getUrl("/health"), okResponseBody("Alive!"));
+    getRequest(containerUrl("/health"), okResponseBody("Alive!"));
 
     checkTracesResources(check, waitForTraces());
   }

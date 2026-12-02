@@ -47,6 +47,7 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
+import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import org.assertj.core.api.MapAssert;
@@ -257,7 +258,7 @@ abstract class SmokeTest {
         });
   }
 
-  protected static String getUrl(GenericContainer<?> target, String path, int port) {
+  protected static String containerUrl(GenericContainer<?> target, String path, int port) {
     if (!path.startsWith("/")) {
       throw new IllegalArgumentException("path must start with '/'");
     }
@@ -424,13 +425,25 @@ abstract class SmokeTest {
     return attributes;
   }
 
-  protected void doRequest(String url, IOConsumer<Response> responseHandler) {
-    doRequest(url, Collections.emptyMap(), responseHandler);
+  protected void getRequest(String url, IOConsumer<Response> responseHandler) {
+    getRequest(url, Collections.emptyMap(), responseHandler);
   }
 
-  protected void doRequest(
+  protected void getRequest(
       String url, Map<String, String> headers, IOConsumer<Response> responseHandler) {
     Request.Builder request = new Request.Builder().url(url).get();
+    headers.forEach(request::addHeader);
+
+    try (Response response = client.newCall(request.build()).execute()) {
+      responseHandler.accept(response);
+    } catch (IOException e) {
+      throw new RuntimeException(e);
+    }
+  }
+
+  protected void postRequest(
+      String url, byte[] body, Map<String, String> headers, IOConsumer<Response> responseHandler) {
+    Request.Builder request = new Request.Builder().url(url).post(RequestBody.create(body));
     headers.forEach(request::addHeader);
 
     try (Response response = client.newCall(request.build()).execute()) {

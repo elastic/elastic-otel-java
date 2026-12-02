@@ -59,7 +59,7 @@ public class TestAppSmokeTest extends SmokeTest {
     }
   }
 
-  protected String getUrl(String path) {
-    return getUrl(target, path, PORT);
+  protected String containerUrl(String path) {
+    return containerUrl(target, path, PORT);
   }
 }
