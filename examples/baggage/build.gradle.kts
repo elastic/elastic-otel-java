@@ -17,7 +17,7 @@ val otelApiVersion = "1.56.0"
 
 dependencies {
   implementation("co.elastic.otel:elastic-otel-runtime-attach:${edotVersion}")
-  implementation(platform("org.slf4j:slf4j-bom:2.0.16"))
+  implementation(platform("org.slf4j:slf4j-bom:2.0.20"))
 
   // using a "real" logger backend as slf4j-simple just uses stdout/stderr
   // and is not instrumented for log capture by otel instrumentation

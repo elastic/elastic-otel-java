@@ -13,7 +13,7 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.slf4j:slf4j-bom:2.0.16"))
+    implementation(platform("org.slf4j:slf4j-bom:2.0.20"))
     implementation("com.openai:openai-java:1.2.0")
     implementation("org.slf4j:slf4j-simple")
 }
