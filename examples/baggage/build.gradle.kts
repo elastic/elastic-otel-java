@@ -21,7 +21,7 @@ dependencies {
 
   // using a "real" logger backend as slf4j-simple just uses stdout/stderr
   // and is not instrumented for log capture by otel instrumentation
-  implementation("org.apache.logging.log4j:log4j-slf4j2-impl:2.25.0")
+  implementation("org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1")
 
   // otel API to access Baggage API
   implementation("io.opentelemetry:opentelemetry-api:${otelApiVersion}")
