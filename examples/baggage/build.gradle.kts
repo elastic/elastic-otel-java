@@ -12,7 +12,7 @@ repositories {
   mavenCentral()
 }
 
-val edotVersion = "1.8.0"
+val edotVersion = "1.14.0"
 val otelApiVersion = "1.56.0"
 
 dependencies {
