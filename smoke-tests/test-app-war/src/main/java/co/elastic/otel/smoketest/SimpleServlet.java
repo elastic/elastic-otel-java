@@ -22,8 +22,11 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 
 public class SimpleServlet extends HttpServlet {
 
@@ -33,6 +36,25 @@ public class SimpleServlet extends HttpServlet {
     resp.setStatus(200);
     PrintWriter writer = resp.getWriter();
     writer.write("home sweet home");
+    writer.close();
+  }
+
+  // reads the whole request body and echoes it back, which allows to test request body capture
+  @Override
+  protected void doPost(HttpServletRequest req, HttpServletResponse resp)
+      throws ServletException, IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    try (InputStream is = req.getInputStream()) {
+      byte[] buffer = new byte[1024];
+      int read;
+      while ((read = is.read(buffer)) != -1) {
+        out.write(buffer, 0, read);
+      }
+    }
+    byte[] body = out.toByteArray();
+    resp.setStatus(200);
+    PrintWriter writer = resp.getWriter();
+    writer.write("received " + new String(body, StandardCharsets.UTF_8));
     writer.close();
   }
 }

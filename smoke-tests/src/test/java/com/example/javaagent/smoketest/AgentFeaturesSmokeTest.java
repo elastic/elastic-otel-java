@@ -23,7 +23,6 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.opentelemetry.proto.trace.v1.Span;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,8 +47,6 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
           // Header name IS case-sensitive, syntax may be limited by implementation, for example JMS
           // requires it to be a valid java identifier.
           container.addEnv("OTEL_INSTRUMENTATION_COMMON_MESSAGING_HEADERS_INCLUDED", "My_Header");
-          // enable HTTP request body capture
-          container.addEnv("ELASTIC_OTEL_CAPTURE_BODY_ENABLED", "true");
         });
   }
 
@@ -120,28 +117,5 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
                     .containsEntry("messaging.destination.name", attributeValue("sync-queue"))
                     .containsEntry(
                         "messaging.header.My_Header", attributeArrayValue("my-header-value")));
-  }
-
-  @Test
-  void httpRequestBodyCapture() {
-    Map<String, String> headers = new HashMap<>();
-    headers.put("Content-Type", "text/plain; charset=utf-8");
-    postRequest(
-        containerUrl("/hello"),
-        "Elastic".getBytes(StandardCharsets.UTF_8),
-        headers,
-        okResponseBody("Hello Elastic!"));
-
-    List<ExportTraceServiceRequest> traces = waitForTraces();
-    List<Span> spans = getSpans(traces).toList();
-    assertThat(spans)
-        .hasSize(1)
-        .extracting("name", "kind")
-        .containsOnly(tuple("POST /hello", Span.SpanKind.SPAN_KIND_SERVER));
-
-    spans.forEach(
-        span ->
-            assertThat(getAttributes(span.getAttributesList()))
-                .containsEntry("http.request.body.content", attributeValue("Elastic")));
   }
 }
