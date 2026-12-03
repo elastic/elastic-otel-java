@@ -1,4 +1,4 @@
-FROM eclipse-temurin:17-jre@sha256:d5ba8a33c5ed157816c148ec3010926438430d197cd435324c9ef17fd86df75f
+FROM eclipse-temurin:25-jre@sha256:9d77fb5aea608a432ba5d27f56955e785b8f7f2f646672f702d1c662d4de556c
 WORKDIR /app
 COPY build/libs/java-monitor-demo-1.0.0.jar app.jar
 EXPOSE 8080
