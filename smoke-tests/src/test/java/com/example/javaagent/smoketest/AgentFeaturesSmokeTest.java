@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.opentelemetry.proto.trace.v1.Span;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -123,6 +124,24 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
 
   @Test
   void httpRequestBodyCapture() {
-    throw new IllegalStateException("TODO implement this test");
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Content-Type", "text/plain; charset=utf-8");
+    postRequest(
+        containerUrl("/hello"),
+        "Elastic".getBytes(StandardCharsets.UTF_8),
+        headers,
+        okResponseBody("Hello Elastic!"));
+
+    List<ExportTraceServiceRequest> traces = waitForTraces();
+    List<Span> spans = getSpans(traces).toList();
+    assertThat(spans)
+        .hasSize(1)
+        .extracting("name", "kind")
+        .containsOnly(tuple("POST /hello", Span.SpanKind.SPAN_KIND_SERVER));
+
+    spans.forEach(
+        span ->
+            assertThat(getAttributes(span.getAttributesList()))
+                .containsEntry("http.request.body.content", attributeValue("Elastic")));
   }
 }

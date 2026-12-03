@@ -20,6 +20,7 @@ package co.elastic.otel.test;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -33,7 +34,7 @@ public class HelloController {
   }
 
   @PostMapping
-  public String hello(String name) {
+  public String hello(@RequestBody String name) {
     return internalHello(name);
   }
 
