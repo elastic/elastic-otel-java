@@ -263,47 +263,36 @@ jobs:
             --title="Release ${{ env.RELEASE_VERSION }}" \
             --notes='${{needs.generate-release-notes.outputs.notes}}'
 
-  bundle:
-    name: "Generate changelog bundle"
+  # The bundle description is generated from the repository, so compute it here and hand it to the shared workflow,
+  # which creates the bundle without AWS credentials and publishes it in a second job.
+  bundle-description:
+    name: "Generate changelog bundle description"
     needs: create-github-release
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: read
-      pull-requests: read
     outputs:
-      bundle-path: ${{ steps.create.outputs.bundle-path }}
+      text: ${{ steps.description.outputs.text }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          # The release tag, like the shared bundle workflow: the description must match what the bundle is built from.
+          ref: ${{ env.RELEASE_VERSION_TAG }}
           persist-credentials: false
       - name: Generate bundle description
         id: description
         run: |
           { echo 'text<<EOF'; .ci/changelog-bundle-description.sh; echo 'EOF'; } >> "$GITHUB_OUTPUT"
-      - name: Create bundle
-        id: create
-        uses: elastic/docs-actions/changelog/bundle-create-version@v1
-        with:
-          version: ${{ env.RELEASE_VERSION_TAG }}
-          description: ${{ steps.description.outputs.text }}
-          github-token: ${{ github.token }}
 
-  bundle-publish:
-    name: "Publish changelog bundle to S3"
-    needs: bundle
-    runs-on: ubuntu-latest
+  bundle:
+    name: "Publish changelog bundle"
+    needs: bundle-description
     permissions:
       contents: read
       id-token: write
       packages: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - name: Publish bundle to S3
-        uses: elastic/docs-actions/changelog/bundle-publish@v1
-        with:
-          bundle-path: ${{ needs.bundle.outputs.bundle-path }}
+      pull-requests: read
+    uses: elastic/docs-actions/.github/workflows/release-notes-bundle.yml@v1
+    with:
+      version: v${{ inputs.version }} # same as RELEASE_VERSION_TAG; env is not available in `with`
+      description: ${{ needs.bundle-description.outputs.text }}
