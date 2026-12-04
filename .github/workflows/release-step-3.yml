@@ -276,7 +276,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          # The release tag, like the shared bundle workflow: the description must match what the bundle is built from.
+          ref: ${{ env.RELEASE_VERSION_TAG }}
           persist-credentials: false
       - name: Generate bundle description
         id: description
