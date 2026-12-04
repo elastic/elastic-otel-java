@@ -53,7 +53,7 @@ class DynamicInstrumentationSmokeTest extends TestAppSmokeTest {
 
   @AfterEach
   public void endTest() throws InterruptedException {
-    doRequest(getUrl("/dynamic/reset"), okResponseBody("reset"));
+    getRequest(containerUrl("/dynamic/reset"), okResponseBody("reset"));
     Thread.sleep(500L); // give the reset time to be applied
   }
 
@@ -69,7 +69,7 @@ class DynamicInstrumentationSmokeTest extends TestAppSmokeTest {
 
   private void dynamicFlipInstrumentation(String extensionName, int SpanCountWhenDisabled)
       throws InterruptedException {
-    doRequest(getUrl("/dynamic/flip" + extensionName), okResponseBody("enabled"));
+    getRequest(containerUrl("/dynamic/flip" + extensionName), okResponseBody("enabled"));
     List<ExportTraceServiceRequest> traces = waitForTraces();
     List<Span> spans = getSpans(traces).toList();
     assertThat(spans)
@@ -82,7 +82,7 @@ class DynamicInstrumentationSmokeTest extends TestAppSmokeTest {
 
     Thread.sleep(500L); // give the flip time to be applied
 
-    doRequest(getUrl("/dynamic/flip" + extensionName), okResponseBody("disabled"));
+    getRequest(containerUrl("/dynamic/flip" + extensionName), okResponseBody("disabled"));
     traces = waitForTraces();
     spans = getSpans(traces).dropWhile(span -> span.getTraceId().equals(firstTraceID)).toList();
     if (SpanCountWhenDisabled > 0) {
@@ -97,7 +97,7 @@ class DynamicInstrumentationSmokeTest extends TestAppSmokeTest {
 
     Thread.sleep(500L); // give the flip time to be applied
 
-    doRequest(getUrl("/dynamic/flip" + extensionName), okResponseBody("enabled"));
+    getRequest(containerUrl("/dynamic/flip" + extensionName), okResponseBody("enabled"));
     traces = waitForTraces();
     spans =
         getSpans(traces)

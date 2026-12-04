@@ -33,9 +33,14 @@ import io.opentelemetry.sdk.metrics.export.MetricExporter;
 import io.opentelemetry.sdk.resources.Resource;
 import io.opentelemetry.semconv.DeploymentAttributes;
 import io.opentelemetry.semconv.incubating.DeploymentIncubatingAttributes;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class ElasticAutoConfigurationCustomizerProviderTest {
@@ -57,6 +62,12 @@ class ElasticAutoConfigurationCustomizerProviderTest {
     assertThat(config)
         .describedAs("edot default sampler when not set by user")
         .containsEntry("otel.traces.sampler", "experimental_composite_parentbased_traceidratio");
+
+    assertThat(config)
+        .describedAs("does not enable http request body capture by default")
+        .doesNotContainKey("elastic.otel.capture_body.enabled")
+        .doesNotContainKey(
+            "otel.instrumentation.servlet.experimental.capture-request-body.enabled");
   }
 
   @Test
@@ -168,5 +179,99 @@ class ElasticAutoConfigurationCustomizerProviderTest {
         .containsEntry(DeploymentIncubatingAttributes.DEPLOYMENT_ENVIRONMENT, "legacy")
         .containsEntry(DeploymentAttributes.DEPLOYMENT_ENVIRONMENT_NAME, "new")
         .containsEntry("other", "other");
+  }
+
+  @Test
+  void httpBodyCaptureOptionMapping() {
+    Map<String, String> userConfig = new HashMap<>();
+    userConfig.put("elastic.otel.capture_body.enabled", "true");
+    userConfig.put("elastic.otel.capture_body.max_size", "4096");
+    userConfig.put("elastic.otel.capture_body.media_types", "text/plain,application/json");
+    Map<String, String> config =
+        propertiesCustomizer(DefaultConfigProperties.createFromMap(userConfig));
+    assertThat(config)
+        .containsEntry(
+            "otel.instrumentation.servlet.experimental.capture-request-body.enabled", "true")
+        .containsEntry(
+            "otel.instrumentation.servlet.experimental.capture-request-body.max-size", "4096")
+        .containsEntry(
+            "otel.instrumentation.servlet.experimental.capture-request-body.media-types.included",
+            "text/plain,application/json");
+  }
+
+  @Test
+  void messagingHeadersNotSetByDefault() {
+    Map<String, String> config = propertiesCustomizer(EmptyConfigProperties.INSTANCE);
+    assertThat(config).doesNotContainKey("otel.instrumentation.common.messaging.headers.included");
+  }
+
+  @Test
+  void legacyMessagingHeadersCapture() {
+    Map<String, String> userConfig = new HashMap<>();
+    userConfig.put(
+        "otel.instrumentation.messaging.experimental.capture-headers", "My_Header,Other");
+    List<String> warnings = new ArrayList<>();
+    Map<String, String> config = withCapturedWarnings(userConfig, warnings);
+    assertThat(warnings)
+        .describedAs("a warning must be issued when legacy option is used")
+        .hasSize(1)
+        .allSatisfy(
+            w ->
+                assertThat(w)
+                    .contains("otel.instrumentation.messaging.experimental.capture-headers")
+                    .contains("otel.instrumentation.common.messaging.headers.included"));
+    assertThat(config)
+        .describedAs("legacy option must be mapped to the new one")
+        .containsEntry("otel.instrumentation.common.messaging.headers.included", "My_Header,Other");
+  }
+
+  @Test
+  void messagingHeadersCaptureNewOptionHasPrecedence() {
+    Map<String, String> userConfig = new HashMap<>();
+    userConfig.put("otel.instrumentation.messaging.experimental.capture-headers", "legacy");
+    userConfig.put("otel.instrumentation.common.messaging.headers.included", "new");
+    List<String> warnings = new ArrayList<>();
+    Map<String, String> config = withCapturedWarnings(userConfig, warnings);
+    assertThat(warnings).describedAs("no warning when new option is set").isEmpty();
+    assertThat(config)
+        .describedAs("new option set by user must not be overridden")
+        .doesNotContainKey("otel.instrumentation.common.messaging.headers.included");
+  }
+
+  @Test
+  void legacyStackTraceDurationWarning() {
+    Map<String, String> userConfig = new HashMap<>();
+    userConfig.put(ElasticAutoConfigurationCustomizerProvider.STACKTRACE_LEGACY1_DURATION, "10ms");
+    List<String> warnings = new ArrayList<>();
+    Map<String, String> config = withCapturedWarnings(userConfig, warnings);
+    assertThat(config)
+        .containsEntry(ElasticAutoConfigurationCustomizerProvider.STACKTRACE_OTEL_DURATION, "10ms");
+    assertThat(warnings).hasSize(1);
+  }
+
+  private static Map<String, String> withCapturedWarnings(
+      Map<String, String> userConfig, List<String> warnings) {
+    Logger logger = Logger.getLogger(ElasticAutoConfigurationCustomizerProvider.class.getName());
+    Handler handler =
+        new Handler() {
+          @Override
+          public void publish(LogRecord record) {
+            if (record.getLevel().intValue() >= Level.WARNING.intValue()) {
+              warnings.add(record.getMessage());
+            }
+          }
+
+          @Override
+          public void flush() {}
+
+          @Override
+          public void close() {}
+        };
+    logger.addHandler(handler);
+    try {
+      return propertiesCustomizer(DefaultConfigProperties.createFromMap(userConfig));
+    } finally {
+      logger.removeHandler(handler);
+    }
   }
 }
