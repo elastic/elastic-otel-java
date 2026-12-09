@@ -47,7 +47,6 @@ public class InferredSpansBackwardsCompatibilityConfig
     CONFIG_MAPPING.put(
         "elastic.otel.inferred.spans.backup.diagnostic.files",
         "otel.inferred.spans.backup.diagnostic.files");
-    CONFIG_MAPPING.put("elastic.otel.inferred.spans.safe.mode", "otel.inferred.spans.safe.mode");
     CONFIG_MAPPING.put(
         "elastic.otel.inferred.spans.post.processing.enabled",
         "otel.inferred.spans.post.processing.enabled");
