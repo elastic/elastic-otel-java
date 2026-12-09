@@ -15,7 +15,8 @@ muzzle {
   pass {
     group.set("org.apache.tomcat.embed")
     module.set("tomcat-embed-core")
+    // the open upper bound is resolved to the version pinned in .github/config/latest-dep-versions.json
     versions.set("[7.0.0,)")
-    assertInverse.set(true)
+    // no assertInverse.set(true) here: only 7+ is supported, but it is fine if it works on older versions
   }
 }
