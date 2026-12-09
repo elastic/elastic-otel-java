@@ -57,10 +57,9 @@ class TomcatLifecycleTest {
     tomcat.start();
     long elapsedNanos = System.nanoTime() - before;
     try {
-      testing.waitAndAssertTracesWithoutScopeVersionVerification(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span -> span.hasName("Tomcat startup").hasKind(SpanKind.INTERNAL).hasNoParent()));
+      testing.waitAndAssertTracesWithoutScopeVersionVerification(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("Tomcat startup").hasKind(SpanKind.INTERNAL).hasNoParent()));
 
       SpanData span = testing.spans().get(0);
       long spanNanos = span.getEndEpochNanos() - span.getStartEpochNanos();
@@ -100,12 +99,11 @@ class TomcatLifecycleTest {
     Tomcat tomcat = newTomcat();
     tomcat
         .getServer()
-        .addLifecycleListener(
-            event -> {
-              if (Lifecycle.START_EVENT.equals(event.getType())) {
-                throw new IllegalStateException("startup failure");
-              }
-            });
+        .addLifecycleListener(event -> {
+          if (Lifecycle.START_EVENT.equals(event.getType())) {
+            throw new IllegalStateException("startup failure");
+          }
+        });
 
     // the server ends up in the FAILED state, which is also a valid state to stop from
     assertThatThrownBy(tomcat::start).isInstanceOf(LifecycleException.class);
@@ -161,19 +159,17 @@ class TomcatLifecycleTest {
     testing.waitAndAssertTracesWithoutScopeVersionVerification(
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat startup")),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("Tomcat deploy")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfying(equalTo(TOMCAT_CONTEXT, "/app"))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("Tomcat deploy")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfying(equalTo(TOMCAT_CONTEXT, "/app"))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("Tomcat undeploy")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfying(equalTo(TOMCAT_CONTEXT, "/app"))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("Tomcat undeploy")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfying(equalTo(TOMCAT_CONTEXT, "/app"))));
 
     tomcat.stop();
     tomcat.destroy();
@@ -211,12 +207,11 @@ class TomcatLifecycleTest {
     context.setName("/failing");
     context.setPath("/failing");
     context.setDocBase(newDocBase());
-    context.addLifecycleListener(
-        event -> {
-          if (Lifecycle.BEFORE_START_EVENT.equals(event.getType())) {
-            throw new IllegalStateException("deploy failure");
-          }
-        });
+    context.addLifecycleListener(event -> {
+      if (Lifecycle.BEFORE_START_EVENT.equals(event.getType())) {
+        throw new IllegalStateException("deploy failure");
+      }
+    });
 
     assertThatThrownBy(() -> tomcat.getHost().addChild(context))
         .isInstanceOf(IllegalStateException.class);
@@ -224,11 +219,10 @@ class TomcatLifecycleTest {
     testing.waitAndAssertTracesWithoutScopeVersionVerification(
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("Tomcat startup")),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("Tomcat deploy")
-                        .hasStatus(StatusData.error())
-                        .hasAttributesSatisfying(equalTo(TOMCAT_CONTEXT, "/failing"))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("Tomcat deploy")
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfying(equalTo(TOMCAT_CONTEXT, "/failing"))));
 
     tomcat.stop();
     tomcat.destroy();
