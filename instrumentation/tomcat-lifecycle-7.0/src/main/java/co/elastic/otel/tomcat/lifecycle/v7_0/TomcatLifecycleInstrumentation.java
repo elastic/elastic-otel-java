@@ -1,0 +1,143 @@
+/*
+ * Licensed to Elasticsearch B.V. under one or more contributor
+ * license agreements. See the NOTICE file distributed with
+ * this work for additional information regarding copyright
+ * ownership. Elasticsearch B.V. licenses this file to you under
+ * the Apache License, Version 2.0 (the "License"); you may
+ * not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+package co.elastic.otel.tomcat.lifecycle.v7_0;
+
+import static co.elastic.otel.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.serverShutdownInstrumenter;
+import static co.elastic.otel.tomcat.lifecycle.v7_0.TomcatLifecycleSingletons.serverStartupInstrumenter;
+import static net.bytebuddy.matcher.ElementMatchers.isPublic;
+import static net.bytebuddy.matcher.ElementMatchers.named;
+import static net.bytebuddy.matcher.ElementMatchers.takesNoArguments;
+
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
+import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import javax.annotation.Nullable;
+import net.bytebuddy.asm.Advice;
+import net.bytebuddy.description.type.TypeDescription;
+import net.bytebuddy.matcher.ElementMatcher;
+import org.apache.catalina.Lifecycle;
+import org.apache.catalina.LifecycleState;
+import org.apache.catalina.Server;
+
+/**
+ * Instruments {@code LifecycleBase#start()} and {@code LifecycleBase#stop()} of the {@link Server}
+ * component. {@code start()} is the call that {@code Catalina#start()} times to produce the "Server
+ * startup in [N] milliseconds" log message, {@code stop()} is called by {@code Catalina#stop()},
+ * including from its shutdown hook.
+ */
+public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
+
+  @Override
+  public ElementMatcher<TypeDescription> typeMatcher() {
+    return named("org.apache.catalina.util.LifecycleBase");
+  }
+
+  @Override
+  public void transform(TypeTransformer transformer) {
+    transformer.applyAdviceToMethod(
+        isPublic().and(named("start")).and(takesNoArguments()),
+        getClass().getName() + "$StartAdvice");
+    transformer.applyAdviceToMethod(
+        isPublic().and(named("stop")).and(takesNoArguments()),
+        getClass().getName() + "$StopAdvice");
+  }
+
+  public static class AdviceScope<T extends Lifecycle> {
+    private final T lifecycle;
+    private final Instrumenter<T, Void> instrumenter;
+    private final Context context;
+    private final Scope scope;
+
+    private AdviceScope(T lifecycle, Instrumenter<T, Void> instrumenter, Context context) {
+      this.lifecycle = lifecycle;
+      this.instrumenter = instrumenter;
+      this.context = context;
+      this.scope = context.makeCurrent();
+    }
+
+    @Nullable
+    public static <T extends Lifecycle> AdviceScope<T> start(
+        Instrumenter<T, Void> instrumenter, T lifecycle) {
+      Context parentContext = Context.current();
+      if (!instrumenter.shouldStart(parentContext, lifecycle)) {
+        return null;
+      }
+      return new AdviceScope<>(
+          lifecycle, instrumenter, instrumenter.start(parentContext, lifecycle));
+    }
+
+    public void end(@Nullable Throwable throwable) {
+      scope.close();
+      instrumenter.end(context, lifecycle, null, throwable);
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class StartAdvice {
+
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static AdviceScope<Server> onEnter(@Advice.This Lifecycle lifecycle) {
+      if (!(lifecycle instanceof Server)) {
+        return null;
+      }
+      if (lifecycle.getState().isAvailable()) {
+        return null;
+      }
+      return AdviceScope.start(serverStartupInstrumenter(), (Server) lifecycle);
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.Thrown @Nullable Throwable throwable,
+        @Advice.Enter @Nullable AdviceScope<?> adviceScope) {
+      if (adviceScope != null) {
+        adviceScope.end(throwable);
+      }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class StopAdvice {
+
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static AdviceScope<Server> onEnter(@Advice.This Lifecycle lifecycle) {
+      if (!(lifecycle instanceof Server)) {
+        return null;
+      }
+      LifecycleState state = lifecycle.getState();
+      if (state != LifecycleState.STARTED && state != LifecycleState.FAILED) {
+        return null;
+      }
+      return AdviceScope.start(serverShutdownInstrumenter(), (Server) lifecycle);
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.Thrown @Nullable Throwable throwable,
+        @Advice.Enter @Nullable AdviceScope<?> adviceScope) {
+      if (adviceScope != null) {
+        adviceScope.end(throwable);
+      }
+    }
+  }
+}
