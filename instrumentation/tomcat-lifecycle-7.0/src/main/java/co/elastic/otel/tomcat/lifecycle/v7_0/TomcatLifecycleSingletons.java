@@ -27,7 +27,8 @@ import org.apache.catalina.Server;
 
 public final class TomcatLifecycleSingletons {
 
-  private static final TomcatContextAttributesExtractor ATTRIBUTES_EXTRACTOR = new TomcatContextAttributesExtractor();
+  private static final TomcatContextAttributesExtractor ATTRIBUTES_EXTRACTOR =
+      new TomcatContextAttributesExtractor();
 
   private static final Instrumenter<Server, Void> serverStartupInstrumenter =
       createInstrumenter("Tomcat startup");
