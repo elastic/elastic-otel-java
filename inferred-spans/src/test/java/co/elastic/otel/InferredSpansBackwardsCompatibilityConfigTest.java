@@ -61,7 +61,6 @@ public class InferredSpansBackwardsCompatibilityConfigTest {
             .put("elastic.otel.inferred.spans.enabled", "true")
             .put("elastic.otel.inferred.spans.logging.enabled", "false")
             .put("elastic.otel.inferred.spans.backup.diagnostic.files", "true")
-            .put("elastic.otel.inferred.spans.safe.mode", "16")
             .put("elastic.otel.inferred.spans.post.processing.enabled", "false")
             .put("elastic.otel.inferred.spans.sampling.interval", "7ms")
             .put("elastic.otel.inferred.spans.min.duration", "2ms")
@@ -84,7 +83,6 @@ public class InferredSpansBackwardsCompatibilityConfigTest {
       InferredSpansConfiguration config = FieldAccessors.getProfiler(processor).getConfig();
       assertThat(config.isProfilingLoggingEnabled()).isFalse();
       assertThat(config.isBackupDiagnosticFiles()).isTrue();
-      assertThat(config.getAsyncProfilerSafeMode()).isEqualTo(16);
       assertThat(config.getSamplingInterval()).isEqualTo(Duration.ofMillis(7));
       assertThat(wildcardsAsStrings(config.getIncludedClasses()))
           .containsExactly("foo*23", "bar.baz");
