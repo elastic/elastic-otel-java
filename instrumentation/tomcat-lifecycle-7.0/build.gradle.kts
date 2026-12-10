@@ -5,6 +5,7 @@ plugins {
 }
 
 dependencies {
+  compileOnly("io.opentelemetry.javaagent:opentelemetry-javaagent-bootstrap")
   compileOnly("org.apache.tomcat.embed:tomcat-embed-core:7.0.0")
 
   // tomcat-embed-core < 8.0 doesn't bundle the logging classes (JULI) required to start Tomcat

@@ -18,7 +18,7 @@
  */
 package co.elastic.otel.tomcat.lifecycle.v7_0;
 
-import static java.util.Arrays.asList;
+import static java.util.Collections.singletonList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -29,12 +29,12 @@ import java.util.List;
 public class TomcatLifecycleInstrumentationModule extends InstrumentationModule {
 
   public TomcatLifecycleInstrumentationModule() {
-    super("tomcat-lifecycle", "tomcat-lifecycle-7.0", "tomcat");
+    super("tomcat-lifecycle-7.0", "tomcat-lifecycle");
   }
 
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
-    return asList(new TomcatLifecycleInstrumentation(), new TomcatContainerInstrumentation());
+    return singletonList(new TomcatLifecycleInstrumentation());
   }
 
   @Override
