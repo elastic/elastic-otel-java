@@ -12,7 +12,7 @@ tasks.compileJava {
 }
 
 dependencies {
-  implementation(platform("io.opentelemetry:opentelemetry-bom:1.68.0"))
+  implementation(platform("io.opentelemetry:opentelemetry-bom:1.69.0"))
 
   implementation("io.opentelemetry.semconv:opentelemetry-semconv:1.43.0")
 
