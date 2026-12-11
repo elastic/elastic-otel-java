@@ -13,7 +13,7 @@ repositories {
 }
 
 dependencies {
-  implementation(platform("io.opentelemetry:opentelemetry-bom:1.68.0"))
+  implementation(platform("io.opentelemetry:opentelemetry-bom:1.69.0"))
 
   implementation("io.opentelemetry:opentelemetry-api")
   implementation("io.opentelemetry:opentelemetry-sdk")
