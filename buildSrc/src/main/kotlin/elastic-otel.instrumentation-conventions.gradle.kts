@@ -23,7 +23,7 @@ val agentForTesting: Configuration by configurations.creating {
 val catalog = extensions.getByType<VersionCatalogsExtension>().named("catalog")
 dependencies {
   agentForTesting(platform(catalog.findLibrary("opentelemetryInstrumentationAlphaBom").get()))
-  agentForTesting("io.opentelemetry.javaagent:opentelemetry-agent-for-testing")
+  agentForTesting("io.opentelemetry.javaagent:opentelemetry-javaagent-for-testing")
 
   compileOnly("io.opentelemetry:opentelemetry-sdk")
   compileOnly("io.opentelemetry.instrumentation:opentelemetry-instrumentation-api")

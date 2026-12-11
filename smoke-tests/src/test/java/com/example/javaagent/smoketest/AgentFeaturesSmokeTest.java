@@ -46,8 +46,7 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
           // Capture messaging headers
           // Header name IS case-sensitive, syntax may be limited by implementation, for example JMS
           // requires it to be a valid java identifier.
-          container.addEnv(
-              "OTEL_INSTRUMENTATION_MESSAGING_EXPERIMENTAL_CAPTURE_HEADERS", "My_Header");
+          container.addEnv("OTEL_INSTRUMENTATION_COMMON_MESSAGING_HEADERS_INCLUDED", "My_Header");
         });
   }
 
@@ -107,7 +106,7 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
         .extracting("name", "kind")
         .containsOnly(
             tuple("GET /messages/send/{destination}", Span.SpanKind.SPAN_KIND_SERVER),
-            tuple("sync-queue publish", Span.SpanKind.SPAN_KIND_PRODUCER),
+            tuple("send sync-queue", Span.SpanKind.SPAN_KIND_PRODUCER),
             tuple("GET /messages/receive/{destination}", Span.SpanKind.SPAN_KIND_SERVER));
 
     spans.stream()
