@@ -102,7 +102,7 @@ public class DeclarativeConfigSmokeTest extends TestAppSmokeTest {
 
   @Test
   void resourceAttributes() {
-    doRequest(getUrl("/health"), okResponseBody("Alive!"));
+    getRequest(containerUrl("/health"), okResponseBody("Alive!"));
 
     // This does not test that cloud resource providers are included in the config
     // but at least we know that if they are added in the config their names are valid as otherwise

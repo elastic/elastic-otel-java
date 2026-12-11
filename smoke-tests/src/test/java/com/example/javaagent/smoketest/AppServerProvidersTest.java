@@ -77,7 +77,7 @@ public class AppServerProvidersTest extends SmokeTest {
         .untilAsserted(
             () -> {
               assertThatNoException()
-                  .isThrownBy(() -> doRequest(getUrl("/app/"), okResponseBody("home sweet home")));
+                  .isThrownBy(() -> getRequest(getUrl("/app/"), okResponseBody("home sweet home")));
             });
 
     checkTracesResources(
@@ -87,6 +87,6 @@ public class AppServerProvidersTest extends SmokeTest {
   }
 
   private static String getUrl(String path) {
-    return getUrl(target, path, PORT);
+    return containerUrl(target, path, PORT);
   }
 }

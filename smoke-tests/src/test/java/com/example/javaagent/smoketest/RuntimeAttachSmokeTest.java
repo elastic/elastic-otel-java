@@ -61,7 +61,7 @@ public class RuntimeAttachSmokeTest extends TestAppSmokeTest {
   void runtimeAttachTrace() {
     // runtime attach is working if we can capture any signal, for simplicity we only test traces
 
-    doRequest(getUrl("/health"), okResponseBody("Alive!"));
+    getRequest(containerUrl("/health"), okResponseBody("Alive!"));
 
     List<ExportTraceServiceRequest> traces = waitForTraces();
     List<Span> spans = getSpans(traces).toList();

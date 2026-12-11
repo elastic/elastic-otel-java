@@ -46,8 +46,7 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
           // Capture messaging headers
           // Header name IS case-sensitive, syntax may be limited by implementation, for example JMS
           // requires it to be a valid java identifier.
-          container.addEnv(
-              "OTEL_INSTRUMENTATION_MESSAGING_EXPERIMENTAL_CAPTURE_HEADERS", "My_Header");
+          container.addEnv("OTEL_INSTRUMENTATION_COMMON_MESSAGING_HEADERS_INCLUDED", "My_Header");
         });
   }
 
@@ -58,7 +57,7 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
 
   @Test
   void spanCodeStackTrace() {
-    doRequest(getUrl("/health"), okResponseBody("Alive!"));
+    getRequest(containerUrl("/health"), okResponseBody("Alive!"));
 
     List<ExportTraceServiceRequest> traces = waitForTraces();
     List<Span> spans = getSpans(traces).toList();
@@ -76,7 +75,7 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
   void httpHeaderCapture() {
     Map<String, String> headers = new HashMap<>();
     headers.put("Hello", "World!");
-    doRequest(getUrl("/health"), headers, okResponseBody("Alive!"));
+    getRequest(containerUrl("/health"), headers, okResponseBody("Alive!"));
 
     List<ExportTraceServiceRequest> traces = waitForTraces();
     List<Span> spans = getSpans(traces).toList();
@@ -95,10 +94,10 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
 
   @Test
   void messagingHeaderCapture() {
-    doRequest(
-        getUrl("/messages/send/sync-queue?headerName=My_Header&headerValue=my-header-value"),
+    getRequest(
+        containerUrl("/messages/send/sync-queue?headerName=My_Header&headerValue=my-header-value"),
         okResponse());
-    doRequest(getUrl("/messages/receive/sync-queue"), okResponse());
+    getRequest(containerUrl("/messages/receive/sync-queue"), okResponse());
 
     List<ExportTraceServiceRequest> traces = waitForTraces();
     List<Span> spans = getSpans(traces).toList();
@@ -107,7 +106,7 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
         .extracting("name", "kind")
         .containsOnly(
             tuple("GET /messages/send/{destination}", Span.SpanKind.SPAN_KIND_SERVER),
-            tuple("sync-queue publish", Span.SpanKind.SPAN_KIND_PRODUCER),
+            tuple("send sync-queue", Span.SpanKind.SPAN_KIND_PRODUCER),
             tuple("GET /messages/receive/{destination}", Span.SpanKind.SPAN_KIND_SERVER));
 
     spans.stream()
