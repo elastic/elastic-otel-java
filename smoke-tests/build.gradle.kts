@@ -1,0 +1,67 @@
+plugins {
+  id("elastic-otel.java-conventions")
+}
+
+val warOnly: Configuration by configurations.creating {
+  isTransitive = false
+  isCanBeResolved = true
+  isCanBeConsumed = false
+}
+
+tasks {
+  compileTestJava {
+    options.release.set(17)
+  }
+
+  test {
+    useJUnitPlatform()
+
+    testLogging.showStandardStreams = true
+
+    // ensure test application docker image is available locally with 'latest' tag
+    dependsOn(":smoke-tests:test-app:assemble")
+
+    // depends on packaged agent output file
+    val agentShadowTask = project(":agent").tasks.named<Jar>("shadowJar")
+    val agentJarPath = agentShadowTask.flatMap { it.archiveFile }
+    dependsOn(agentShadowTask)
+    inputs.files(agentJarPath).withPropertyName("javaagent")
+
+    // depends on the packaged test app war file
+    dependsOn(":smoke-tests:test-app-war:assemble")
+    val warFile = provider { warOnly.files.first { it.name.endsWith(".war") } }
+    inputs.files(warOnly).withPropertyName("testAppWar")
+
+    doFirst {
+      jvmArgs(
+        "-Dio.opentelemetry.smoketest.agent.shadowJar.path=${agentJarPath.get()}",
+        "-Dio.opentelemetry.smoketest.agent.testAppWar.path=${warFile.get()}",
+      )
+    }
+  }
+}
+
+dependencies {
+  testImplementation(catalog.testcontainers)
+  testImplementation(catalog.jackson)
+  testImplementation(catalog.protobuf.util)
+  testImplementation(catalog.okhttp)
+  testImplementation(catalog.opentelemetryProto)
+  testImplementation(catalog.awaitility)
+  testImplementation(catalog.wiremock)
+  testImplementation("io.opentelemetry:opentelemetry-api")
+
+  testImplementation(catalog.logback)
+
+  testImplementation(catalog.assertj.core)
+
+  testImplementation(catalog.bundles.semconv)
+
+  testImplementation(catalog.mockserver.client)
+
+  warOnly(project("test-app-war")) {
+    attributes {
+      attribute(Attribute.of("elastic.packaging", String::class.java), "war")
+    }
+  }
+}
