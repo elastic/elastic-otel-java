@@ -36,11 +36,16 @@ jobs:
           fi
           echo "tag=v${version}" >> "${GITHUB_OUTPUT}"
 
+      # TODO: temporarily test against upstream 'main' instead of the version parsed above
+      - name: Override upstream ref
+        id: ref
+        run: echo "ref=main" >> "${GITHUB_OUTPUT}"
+
       - name: Checkout upstream instrumentation
         uses: actions/checkout@v7
         with:
           repository: open-telemetry/opentelemetry-java-instrumentation
-          ref: ${{ steps.upstream.outputs.tag }}
+          ref: ${{ steps.ref.outputs.ref }}
           path: upstream
 
       - name: Set up JDK
