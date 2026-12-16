@@ -75,12 +75,11 @@ public final class OpampManager implements Closeable {
     // TODO: revisit this later once the upstream opamp client provides a simpler way to add headers
     okHttpClient
         .interceptors()
-        .add(
-            chain -> {
-              Request.Builder modifiedRequest = chain.request().newBuilder();
-              configuration.headers.forEach(modifiedRequest::addHeader);
-              return chain.proceed(modifiedRequest.build());
-            });
+        .add(chain -> {
+          Request.Builder modifiedRequest = chain.request().newBuilder();
+          configuration.headers.forEach(modifiedRequest::addHeader);
+          return chain.proceed(modifiedRequest.build());
+        });
 
     OkHttpSender httpSender = OkHttpSender.create(configuration.endpointUrl, okHttpClient.build());
     if (configuration.serviceName != null) {

@@ -33,17 +33,15 @@ class DynamicConfigSmokeTest extends TestAppSmokeTest {
 
   @BeforeAll
   public static void start() {
-    startTestApp(
-        (container) -> {
-          container.addEnv(
-              "OTEL_INSTRUMENTATION_METHODS_INCLUDE",
-              "co.elastic.otel.test.DynamicConfigController[flipSending]");
-          container.addEnv(
-              "ELASTIC_OTEL_JAVA_EXPERIMENTAL_DISABLE_INSTRUMENTATIONS_CHECKER", "true");
-          container.addEnv(
-              "ELASTIC_OTEL_JAVA_EXPERIMENTAL_DISABLE_INSTRUMENTATIONS_CHECKER_INTERVAL_MS", "300");
-          container.addEnv("OTEL_JAVAAGENT_DEBUG", "true");
-        });
+    startTestApp(container -> {
+      container.addEnv(
+          "OTEL_INSTRUMENTATION_METHODS_INCLUDE",
+          "co.elastic.otel.test.DynamicConfigController[flipSending]");
+      container.addEnv("ELASTIC_OTEL_JAVA_EXPERIMENTAL_DISABLE_INSTRUMENTATIONS_CHECKER", "true");
+      container.addEnv(
+          "ELASTIC_OTEL_JAVA_EXPERIMENTAL_DISABLE_INSTRUMENTATIONS_CHECKER_INTERVAL_MS", "300");
+      container.addEnv("OTEL_JAVAAGENT_DEBUG", "true");
+    });
   }
 
   @AfterAll

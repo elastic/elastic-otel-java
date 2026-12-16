@@ -33,11 +33,10 @@ public class DisabledOnAppleSiliconCondition implements ExecutionCondition {
   public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
     AnnotatedElement element = context.getElement().orElse(null);
     return findAnnotation(element, DisabledOnAppleSilicon.class)
-        .map(
-            annotation ->
-                isOnAppleSilicon()
-                    ? disabled(element + " is @DisabledOnAppleSilicon", annotation.value())
-                    : enabled("Not running on Apple silicon"))
+        .map(annotation ->
+            isOnAppleSilicon()
+                ? disabled(element + " is @DisabledOnAppleSilicon", annotation.value())
+                : enabled("Not running on Apple silicon"))
         .orElse(enabled("@DisabledOnAppleSilicon is not present"));
   }
 

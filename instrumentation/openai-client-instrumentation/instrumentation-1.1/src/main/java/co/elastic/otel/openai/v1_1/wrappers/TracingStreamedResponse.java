@@ -110,20 +110,19 @@ public class TracingStreamedResponse implements StreamResponse<ChatCompletionChu
     @Override
     public boolean tryAdvance(Consumer<? super ChatCompletionChunk> action) {
       boolean chunkReceived =
-          delegateSpliterator.tryAdvance(
-              chunk -> {
-                collectFinishReasons(chunk);
-                action.accept(chunk);
-                String model = chunk.model();
-                if (model != null && !model.isEmpty()) {
-                  TracingStreamedResponse.this.model = model;
-                }
-                String id = chunk.id();
-                if (id != null && !id.isEmpty()) {
-                  TracingStreamedResponse.this.responseId = id;
-                }
-                chunk.usage().ifPresent(usage -> TracingStreamedResponse.this.usage = usage);
-              });
+          delegateSpliterator.tryAdvance(chunk -> {
+            collectFinishReasons(chunk);
+            action.accept(chunk);
+            String model = chunk.model();
+            if (model != null && !model.isEmpty()) {
+              TracingStreamedResponse.this.model = model;
+            }
+            String id = chunk.id();
+            if (id != null && !id.isEmpty()) {
+              TracingStreamedResponse.this.responseId = id;
+            }
+            chunk.usage().ifPresent(usage -> TracingStreamedResponse.this.usage = usage);
+          });
       if (!chunkReceived) {
         endSpan();
       }

@@ -131,103 +131,92 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      attribs -> {
-                        assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS))
-                            .containsExactly("stop");
-                      })
-                  .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
-                  .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 3L)
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(attribs -> {
+                assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS)).containsExactly("stop");
+              })
+              .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
+              .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 3L)
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     SpanContext spanCtx = spans.get(0).getSpanContext();
     assertThat(testing.logRecords())
         .hasSize(2)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.user.message"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      b -> {
-                        assertThat(((List<KeyValue>) b.getValue())).isEmpty();
-                      });
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.choice"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(b -> assertThatChoiceBodyHasNoContent(b, "stop"));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.user.message"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(b -> {
+                assertThat(((List<KeyValue>) b.getValue())).isEmpty();
+              });
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.choice"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(b -> assertThatChoiceBodyHasNoContent(b, "stop"));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))),
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))),
         metric ->
             metric
                 .hasName("gen_ai.client.token.usage")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(22.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())),
-                            point ->
-                                point
-                                    .hasSum(3.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(22.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())),
+                        point ->
+                            point
+                                .hasSum(3.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -251,51 +240,45 @@ class ChatTest {
     assertThat(spans.size()).isEqualTo(1);
     SpanContext spanCtx = spans.get(0).getSpanContext();
     assertThat(testing.logRecords())
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.system.message"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry(
-                              "content",
-                              "You are an assistant which just answers every query with tomato")
-                          .entry("role", "developer"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.user.message"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(ValAssert.map().entry("content", "Say something"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.choice"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("finish_reason", "stop")
-                          .entry("index", 0)
-                          .entry("message", ValAssert.map().entry("content", "Tomato.")));
-            })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.system.message"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry(
+                          "content",
+                          "You are an assistant which just answers every query with tomato")
+                      .entry("role", "developer"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.user.message"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(ValAssert.map().entry("content", "Say something"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.choice"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("finish_reason", "stop")
+                      .entry("index", 0)
+                      .entry("message", ValAssert.map().entry("content", "Tomato.")));
+        })
         .hasSize(3);
   }
 
@@ -327,112 +310,102 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_OPENAI_REQUEST_SEED, 100L)
-                  .hasAttribute(GEN_AI_OPENAI_REQUEST_RESPONSE_FORMAT, "text")
-                  .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
-                  .hasAttribute(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.0)
-                  .hasAttribute(GEN_AI_REQUEST_MAX_TOKENS, 100L)
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.0)
-                  .hasAttribute(GEN_AI_REQUEST_STOP_SEQUENCES, Collections.singletonList("foo"))
-                  .hasAttribute(GEN_AI_REQUEST_TEMPERATURE, 1.0)
-                  .hasAttribute(GEN_AI_REQUEST_TOP_P, 1.0)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      attribs -> {
-                        assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS))
-                            .containsExactly("stop");
-                      })
-                  .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
-                  .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 3L)
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_OPENAI_REQUEST_SEED, 100L)
+              .hasAttribute(GEN_AI_OPENAI_REQUEST_RESPONSE_FORMAT, "text")
+              .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
+              .hasAttribute(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.0)
+              .hasAttribute(GEN_AI_REQUEST_MAX_TOKENS, 100L)
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.0)
+              .hasAttribute(GEN_AI_REQUEST_STOP_SEQUENCES, Collections.singletonList("foo"))
+              .hasAttribute(GEN_AI_REQUEST_TEMPERATURE, 1.0)
+              .hasAttribute(GEN_AI_REQUEST_TOP_P, 1.0)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(attribs -> {
+                assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS)).containsExactly("stop");
+              })
+              .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
+              .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 3L)
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     SpanContext spanCtx = spans.get(0).getSpanContext();
     assertThat(testing.logRecords())
         .hasSize(2)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.user.message"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.choice"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("index", 0)
-                          .entry("finish_reason", "stop")
-                          .entry("message", ValAssert.map().entry("content", content)));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.user.message"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.choice"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("index", 0)
+                      .entry("finish_reason", "stop")
+                      .entry("message", ValAssert.map().entry("content", content)));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))),
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))),
         metric ->
             metric
                 .hasName("gen_ai.client.token.usage")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(22.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())),
-                            point ->
-                                point
-                                    .hasSum(3.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(22.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())),
+                        point ->
+                            point
+                                .hasSum(3.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -456,122 +429,109 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      attribs -> {
-                        assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS))
-                            .containsExactly("stop", "stop");
-                      })
-                  .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
-                  .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 9L)
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(attribs -> {
+                assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS))
+                    .containsExactly("stop", "stop");
+              })
+              .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
+              .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 9L)
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     SpanContext spanCtx = spans.get(0).getSpanContext();
     assertThat(testing.logRecords())
         .hasSize(3)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.user.message"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.choice"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("index", 0)
-                          .entry("finish_reason", "stop")
-                          .entry("message", ValAssert.map().entry("content", content)));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.choice"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("index", 1)
-                          .entry("finish_reason", "stop")
-                          .entry(
-                              "message",
-                              ValAssert.map().entry("content", "South Atlantic Ocean.")));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.user.message"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.choice"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("index", 0)
+                      .entry("finish_reason", "stop")
+                      .entry("message", ValAssert.map().entry("content", content)));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.choice"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("index", 1)
+                      .entry("finish_reason", "stop")
+                      .entry("message", ValAssert.map().entry("content", "South Atlantic Ocean.")));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))),
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))),
         metric ->
             metric
                 .hasName("gen_ai.client.token.usage")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(22.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())),
-                            point ->
-                                point
-                                    .hasSum(9.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(22.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())),
+                        point ->
+                            point
+                                .hasSum(9.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   // TODO: JSON strings are currently asserted by value, so different spacing from different
@@ -605,131 +565,115 @@ class ChatTest {
 
     assertThat(toolCalls).hasSize(1);
     assertThat(toolCalls.get(0))
-        .satisfies(
-            call -> {
-              assertThat(call.function().name()).isEqualTo("get_delivery_date");
-              assertThat(call.function().arguments()).isEqualTo("{\"order_id\":\"order_12345\"}");
-            });
+        .satisfies(call -> {
+          assertThat(call.function().name()).isEqualTo("get_delivery_date");
+          assertThat(call.function().arguments()).isEqualTo("{\"order_id\":\"order_12345\"}");
+        });
 
     assertThat(testing.spans())
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(
-                      GEN_AI_RESPONSE_FINISH_REASONS, Collections.singletonList("tool_calls"))
-                  .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 140L)
-                  .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 20L)
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_FINISH_REASONS, Collections.singletonList("tool_calls"))
+              .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 140L)
+              .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 20L)
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     assertThat(testing.logRecords())
         .hasSize(5)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.system.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.assistant.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.choice")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(b -> assertThatChoiceBodyHasNoContent(b, "tool_calls"));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.system.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.assistant.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.choice")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(b -> assertThatChoiceBodyHasNoContent(b, "tool_calls"));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))),
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))),
         metric ->
             metric
                 .hasName("gen_ai.client.token.usage")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(140.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())),
-                            point ->
-                                point
-                                    .hasSum(20.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(140.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())),
+                        point ->
+                            point
+                                .hasSum(20.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -758,169 +702,153 @@ class ChatTest {
 
     assertThat(toolCalls).hasSize(1);
     assertThat(toolCalls.get(0))
-        .satisfies(
-            call -> {
-              assertThat(call.function().name()).isEqualTo("get_delivery_date");
-              assertThat(call.function().arguments()).isEqualTo("{\"order_id\":\"order_12345\"}");
-              assertThat(call.id()).startsWith("call_");
-            });
+        .satisfies(call -> {
+          assertThat(call.function().name()).isEqualTo("get_delivery_date");
+          assertThat(call.function().arguments()).isEqualTo("{\"order_id\":\"order_12345\"}");
+          assertThat(call.id()).startsWith("call_");
+        });
 
     String toolCallId = toolCalls.get(0).id();
 
     assertThat(testing.spans())
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(
-                      GEN_AI_RESPONSE_FINISH_REASONS, Collections.singletonList("tool_calls"))
-                  .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 140L)
-                  .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 20L)
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_FINISH_REASONS, Collections.singletonList("tool_calls"))
+              .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 140L)
+              .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 20L)
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     assertThat(testing.logRecords())
         .hasSize(5)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.system.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry(
-                              "content",
-                              "You are a helpful customer support assistant. Use the supplied tools to assist the user."));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("content", "Hi, can you tell me the delivery date for my order?"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.assistant.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry(
-                              "content",
-                              "Hi there! I can help with that. Can you please provide your order ID?"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(ValAssert.map().entry("content", "i think it is order_12345"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.choice")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("finish_reason", "tool_calls")
-                          .entry("index", 0)
-                          .entry(
-                              "message",
-                              ValAssert.map()
-                                  .entry(
-                                      "tool_calls",
-                                      ValAssert.array()
-                                          .ignoreOrder()
-                                          .entry(
-                                              ValAssert.map()
-                                                  .entry("id", toolCallId)
-                                                  .entry("type", "function")
-                                                  .entry(
-                                                      "function",
-                                                      ValAssert.map()
-                                                          .entry("name", "get_delivery_date")
-                                                          .entry(
-                                                              "arguments",
-                                                              "{\"order_id\":\"order_12345\"}"))))));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.system.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry(
+                          "content",
+                          "You are a helpful customer support assistant. Use the supplied tools to assist the user."));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("content", "Hi, can you tell me the delivery date for my order?"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.assistant.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry(
+                          "content",
+                          "Hi there! I can help with that. Can you please provide your order ID?"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(ValAssert.map().entry("content", "i think it is order_12345"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.choice")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("finish_reason", "tool_calls")
+                      .entry("index", 0)
+                      .entry(
+                          "message",
+                          ValAssert.map()
+                              .entry(
+                                  "tool_calls",
+                                  ValAssert.array()
+                                      .ignoreOrder()
+                                      .entry(
+                                          ValAssert.map()
+                                              .entry("id", toolCallId)
+                                              .entry("type", "function")
+                                              .entry(
+                                                  "function",
+                                                  ValAssert.map()
+                                                      .entry("name", "get_delivery_date")
+                                                      .entry(
+                                                          "arguments",
+                                                          "{\"order_id\":\"order_12345\"}"))))));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))),
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))),
         metric ->
             metric
                 .hasName("gen_ai.client.token.usage")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(140.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())),
-                            point ->
-                                point
-                                    .hasSum(20.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(140.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())),
+                        point ->
+                            point
+                                .hasSum(20.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -952,48 +880,43 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasException(finalException)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, 9999L);
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasException(finalException)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, 9999L);
+        });
 
     assertThat(testing.logRecords())
         .hasSize(1)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(ERROR_TYPE, finalException.getClass().getName()),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, 9999L)))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(ERROR_TYPE, finalException.getClass().getName()),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, 9999L)))));
   }
 
   @Test
@@ -1027,28 +950,25 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasException(finalException)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasException(finalException)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     assertThat(testing.logRecords())
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
-            })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
+        })
         .hasSize(1);
 
     testing.waitAndAssertMetrics(
@@ -1056,19 +976,17 @@ class ChatTest {
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(ERROR_TYPE, finalException.getClass().getName()),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(ERROR_TYPE, finalException.getClass().getName()),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -1092,104 +1010,94 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      attribs -> {
-                        assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS))
-                            .containsExactly("stop");
-                      })
-                  .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
-                  .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 3L)
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(attribs -> {
+                assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS)).containsExactly("stop");
+              })
+              .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
+              .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 3L)
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     SpanContext spanCtx = spans.get(0).getSpanContext();
     assertThat(testing.logRecords())
         .hasSize(2)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.user.message"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry(GEN_AI_SYSTEM, "openai")
-                              .containsEntry("event.name", "gen_ai.choice"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("index", 0)
-                          .entry("finish_reason", "stop")
-                          .entry("message", ValAssert.map().entry("content", content)));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.user.message"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry(GEN_AI_SYSTEM, "openai")
+                      .containsEntry("event.name", "gen_ai.choice"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("index", 0)
+                      .entry("finish_reason", "stop")
+                      .entry("message", ValAssert.map().entry("content", content)));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))),
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))),
         metric ->
             metric
                 .hasName("gen_ai.client.token.usage")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(22.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())),
-                            point ->
-                                point
-                                    .hasSum(3.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(22.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())),
+                        point ->
+                            point
+                                .hasSum(3.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -1224,68 +1132,59 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort())
-                  .hasAttributesSatisfying(
-                      attribs -> {
-                        assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS))
-                            .containsAnyOf("stop");
-                      });
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort())
+              .hasAttributesSatisfying(attribs -> {
+                assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS)).containsAnyOf("stop");
+              });
+        });
     SpanContext spanCtx = spans.get(0).getSpanContext();
 
     assertThat(testing.logRecords())
         .hasSize(2)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.choice")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(b -> assertThatChoiceBodyHasNoContent(b, "stop"));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.choice")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(b -> assertThatChoiceBodyHasNoContent(b, "stop"));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -1322,98 +1221,88 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      attribs -> {
-                        assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS))
-                            .containsExactly("stop");
-                      })
-                  .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
-                  .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 4L)
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(attribs -> {
+                assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS)).containsExactly("stop");
+              })
+              .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
+              .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 4L)
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
     SpanContext spanCtx = spans.get(0).getSpanContext();
     assertThat(testing.logRecords())
         .hasSize(2)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.choice")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(b -> assertThatChoiceBodyHasNoContent(b, "stop"));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.choice")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(b -> assertThatChoiceBodyHasNoContent(b, "stop"));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))),
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))),
         metric ->
             metric
                 .hasName("gen_ai.client.token.usage")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(22.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())),
-                            point ->
-                                point
-                                    .hasSum(4.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(22.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())),
+                        point ->
+                            point
+                                .hasSum(4.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -1456,76 +1345,67 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_OPENAI_REQUEST_SEED, 100L)
-                  .hasAttribute(GEN_AI_OPENAI_REQUEST_RESPONSE_FORMAT, "text")
-                  .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
-                  .hasAttribute(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.0)
-                  .hasAttribute(GEN_AI_REQUEST_MAX_TOKENS, 100L)
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.0)
-                  .hasAttribute(GEN_AI_REQUEST_STOP_SEQUENCES, Collections.singletonList("foo"))
-                  .hasAttribute(GEN_AI_REQUEST_TEMPERATURE, 1.0)
-                  .hasAttribute(GEN_AI_REQUEST_TOP_P, 1.0)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      attribs -> {
-                        assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS))
-                            .containsExactly("stop");
-                      })
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_OPENAI_REQUEST_SEED, 100L)
+              .hasAttribute(GEN_AI_OPENAI_REQUEST_RESPONSE_FORMAT, "text")
+              .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
+              .hasAttribute(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.0)
+              .hasAttribute(GEN_AI_REQUEST_MAX_TOKENS, 100L)
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.0)
+              .hasAttribute(GEN_AI_REQUEST_STOP_SEQUENCES, Collections.singletonList("foo"))
+              .hasAttribute(GEN_AI_REQUEST_TEMPERATURE, 1.0)
+              .hasAttribute(GEN_AI_REQUEST_TOP_P, 1.0)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(attribs -> {
+                assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS)).containsExactly("stop");
+              })
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
     SpanContext spanCtx = spans.get(0).getSpanContext();
     assertThat(testing.logRecords())
         .hasSize(2)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.choice")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(b -> assertThatChoiceBodyHasNoContent(b, "stop"));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue()).satisfies(ChatTest::assertThatValueIsEmptyMap);
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.choice")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(b -> assertThatChoiceBodyHasNoContent(b, "stop"));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -1558,72 +1438,63 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort())
-                  .hasAttributesSatisfying(
-                      attribs -> {
-                        assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS))
-                            .containsAnyOf("stop");
-                      });
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort())
+              .hasAttributesSatisfying(attribs -> {
+                assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS)).containsAnyOf("stop");
+              });
+        });
     SpanContext spanCtx = spans.get(0).getSpanContext();
     assertThat(testing.logRecords())
         .hasSize(2)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.choice")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"))
-                  .hasSpanContext(spanCtx);
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("finish_reason", "stop")
-                          .entry("index", 0)
-                          .entry("message", ValAssert.map().entry("content", content)));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(ValAssert.map().entry("content", TEST_CHAT_INPUT));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.choice")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"))
+              .hasSpanContext(spanCtx);
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("finish_reason", "stop")
+                      .entry("index", 0)
+                      .entry("message", ValAssert.map().entry("content", content)));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -1672,127 +1543,113 @@ class ChatTest {
     assertThat(testing.spans())
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(
-                      GEN_AI_RESPONSE_FINISH_REASONS, Collections.singletonList("tool_calls"))
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_FINISH_REASONS, Collections.singletonList("tool_calls"))
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     assertThat(testing.logRecords())
         .hasSize(5)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.system.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry(
-                              "content",
-                              "You are a helpful customer support assistant. Use the supplied tools to assist the user."));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("content", "Hi, can you tell me the delivery date for my order?"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.assistant.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry(
-                              "content",
-                              "Hi there! I can help with that. Can you please provide your order ID?"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(ValAssert.map().entry("content", "i think it is order_12345"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.choice")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("finish_reason", "tool_calls")
-                          .entry("index", 0)
-                          .entry(
-                              "message",
-                              ValAssert.map()
-                                  .entry(
-                                      "tool_calls",
-                                      ValAssert.array()
-                                          .ignoreOrder()
-                                          .entry(
-                                              ValAssert.map()
-                                                  .entry("id", toolCallId)
-                                                  .entry("type", "function")
-                                                  .entry(
-                                                      "function",
-                                                      ValAssert.map()
-                                                          .entry("name", "get_delivery_date")
-                                                          .entry(
-                                                              "arguments",
-                                                              "{\"order_id\":\"order_12345\"}"))))));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.system.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry(
+                          "content",
+                          "You are a helpful customer support assistant. Use the supplied tools to assist the user."));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("content", "Hi, can you tell me the delivery date for my order?"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.assistant.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry(
+                          "content",
+                          "Hi there! I can help with that. Can you please provide your order ID?"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(ValAssert.map().entry("content", "i think it is order_12345"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.choice")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("finish_reason", "tool_calls")
+                      .entry("index", 0)
+                      .entry(
+                          "message",
+                          ValAssert.map()
+                              .entry(
+                                  "tool_calls",
+                                  ValAssert.array()
+                                      .ignoreOrder()
+                                      .entry(
+                                          ValAssert.map()
+                                              .entry("id", toolCallId)
+                                              .entry("type", "function")
+                                              .entry(
+                                                  "function",
+                                                  ValAssert.map()
+                                                      .entry("name", "get_delivery_date")
+                                                      .entry(
+                                                          "arguments",
+                                                          "{\"order_id\":\"order_12345\"}"))))));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanos))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanos))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -1838,139 +1695,127 @@ class ChatTest {
     assertThat(testing.spans())
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(
-                      GEN_AI_RESPONSE_FINISH_REASONS, Collections.singletonList("tool_calls"))
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_FINISH_REASONS, Collections.singletonList("tool_calls"))
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     assertThat(testing.logRecords())
         .hasSize(3)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.system.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry(
-                              "content", "You are a helpful assistant providing weather updates."));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("content", "What is the weather in New York City and London?"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.choice")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("finish_reason", "tool_calls")
-                          .entry("index", 0)
-                          .entry(
-                              "message",
-                              ValAssert.map()
-                                  .entry(
-                                      "tool_calls",
-                                      ValAssert.array()
-                                          .ignoreOrder()
-                                          .entry(
-                                              ValAssert.map()
-                                                  .entry("id", newYorkCallId)
-                                                  .entry("type", "function")
-                                                  .entry(
-                                                      "function",
-                                                      ValAssert.map()
-                                                          .entry("name", "get_weather")
-                                                          .entry(
-                                                              "arguments",
-                                                              "{\"location\": \"New York City\"}")))
-                                          .entry(
-                                              ValAssert.map()
-                                                  .entry("id", londonCallId)
-                                                  .entry("type", "function")
-                                                  .entry(
-                                                      "function",
-                                                      ValAssert.map()
-                                                          .entry("name", "get_weather")
-                                                          .entry(
-                                                              "arguments",
-                                                              "{\"location\": \"London\"}"))))));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.system.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("content", "You are a helpful assistant providing weather updates."));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("content", "What is the weather in New York City and London?"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.choice")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("finish_reason", "tool_calls")
+                      .entry("index", 0)
+                      .entry(
+                          "message",
+                          ValAssert.map()
+                              .entry(
+                                  "tool_calls",
+                                  ValAssert.array()
+                                      .ignoreOrder()
+                                      .entry(
+                                          ValAssert.map()
+                                              .entry("id", newYorkCallId)
+                                              .entry("type", "function")
+                                              .entry(
+                                                  "function",
+                                                  ValAssert.map()
+                                                      .entry("name", "get_weather")
+                                                      .entry(
+                                                          "arguments",
+                                                          "{\"location\": \"New York City\"}")))
+                                      .entry(
+                                          ValAssert.map()
+                                              .entry("id", londonCallId)
+                                              .entry("type", "function")
+                                              .entry(
+                                                  "function",
+                                                  ValAssert.map()
+                                                      .entry("name", "get_weather")
+                                                      .entry(
+                                                          "arguments",
+                                                          "{\"location\": \"London\"}"))))));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanosFirst))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))),
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanosFirst))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))),
         metric ->
             metric
                 .hasName("gen_ai.client.token.usage")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(67.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())),
-                            point ->
-                                point
-                                    .hasSum(47.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(67.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())),
+                        point ->
+                            point
+                                .hasSum(47.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())))));
     testing.clearData();
 
     ChatCompletionMessageParam assistantMessage = createAssistantMessage(toolCalls);
@@ -1999,175 +1844,156 @@ class ChatTest {
     assertThat(testing.spans())
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(GEN_AI_RESPONSE_FINISH_REASONS, Collections.singletonList("stop"))
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_FINISH_REASONS, Collections.singletonList("stop"))
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     assertThat(testing.logRecords())
         .hasSize(6)
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.system.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry(
-                              "content", "You are a helpful assistant providing weather updates."));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.user.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("content", "What is the weather in New York City and London?"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.assistant.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry(
-                              "tool_calls",
-                              ValAssert.array()
-                                  .entry(
-                                      ValAssert.map()
-                                          .entry("id", newYorkCallId)
-                                          .entry("type", "function")
-                                          .entry(
-                                              "function",
-                                              ValAssert.map()
-                                                  .entry("name", "get_weather")
-                                                  .entry(
-                                                      "arguments",
-                                                      "{\"location\": \"New York City\"}")))
-                                  .entry(
-                                      ValAssert.map()
-                                          .entry("id", londonCallId)
-                                          .entry("type", "function")
-                                          .entry(
-                                              "function",
-                                              ValAssert.map()
-                                                  .entry("name", "get_weather")
-                                                  .entry(
-                                                      "arguments",
-                                                      "{\"location\": \"London\"}")))));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.tool.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("id", newYorkCallId)
-                          .entry("content", "25 degrees and sunny"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.tool.message")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("id", londonCallId)
-                          .entry("content", "15 degrees and raining"));
-            })
-        .anySatisfy(
-            log -> {
-              OpenTelemetryAssertions.assertThat(log)
-                  .hasAttributesSatisfying(
-                      attr ->
-                          OpenTelemetryAssertions.assertThat(attr)
-                              .containsEntry("event.name", "gen_ai.choice")
-                              .containsEntry(GEN_AI_SYSTEM, "openai"));
-              assertThat(log.getBodyValue())
-                  .satisfies(
-                      ValAssert.map()
-                          .entry("finish_reason", finalChoice.finishReason().toString())
-                          .entry("index", 0)
-                          .entry("message", ValAssert.map().entry("content", finalAnswer)));
-            });
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.system.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("content", "You are a helpful assistant providing weather updates."));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.user.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("content", "What is the weather in New York City and London?"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.assistant.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry(
+                          "tool_calls",
+                          ValAssert.array()
+                              .entry(
+                                  ValAssert.map()
+                                      .entry("id", newYorkCallId)
+                                      .entry("type", "function")
+                                      .entry(
+                                          "function",
+                                          ValAssert.map()
+                                              .entry("name", "get_weather")
+                                              .entry(
+                                                  "arguments",
+                                                  "{\"location\": \"New York City\"}")))
+                              .entry(
+                                  ValAssert.map()
+                                      .entry("id", londonCallId)
+                                      .entry("type", "function")
+                                      .entry(
+                                          "function",
+                                          ValAssert.map()
+                                              .entry("name", "get_weather")
+                                              .entry("arguments", "{\"location\": \"London\"}")))));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.tool.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("id", newYorkCallId)
+                      .entry("content", "25 degrees and sunny"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.tool.message")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("id", londonCallId)
+                      .entry("content", "15 degrees and raining"));
+        })
+        .anySatisfy(log -> {
+          OpenTelemetryAssertions.assertThat(log)
+              .hasAttributesSatisfying(attr ->
+                  OpenTelemetryAssertions.assertThat(attr)
+                      .containsEntry("event.name", "gen_ai.choice")
+                      .containsEntry(GEN_AI_SYSTEM, "openai"));
+          assertThat(log.getBodyValue())
+              .satisfies(
+                  ValAssert.map()
+                      .entry("finish_reason", finalChoice.finishReason().toString())
+                      .entry("index", 0)
+                      .entry("message", ValAssert.map().entry("content", finalAnswer)));
+        });
 
     testing.waitAndAssertMetrics(
         Constants.INSTRUMENTATION_NAME,
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .satisfies(assertThatDurationIsLessThan(durationNanosSecond))
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))),
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(point ->
+                        point
+                            .satisfies(assertThatDurationIsLessThan(durationNanosSecond))
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_SYSTEM, "openai"),
+                                equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, (long) openai.getPort())))),
         metric ->
             metric
                 .hasName("gen_ai.client.token.usage")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(99.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())),
-                            point ->
-                                point
-                                    .hasSum(27.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_SYSTEM, "openai"),
-                                        equalTo(GEN_AI_OPERATION_NAME, "chat"),
-                                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
-                                        equalTo(SERVER_ADDRESS, "localhost"),
-                                        equalTo(SERVER_PORT, (long) openai.getPort())))));
+                .hasHistogramSatisfying(histogram ->
+                    histogram.hasPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(99.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())),
+                        point ->
+                            point
+                                .hasSum(27.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_SYSTEM, "openai"),
+                                    equalTo(GEN_AI_OPERATION_NAME, "chat"),
+                                    equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, COMPLETION),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, (long) openai.getPort())))));
   }
 
   @Test
@@ -2191,25 +2017,22 @@ class ChatTest {
     assertThat(spans)
         .hasSize(1)
         .first()
-        .satisfies(
-            span -> {
-              OpenTelemetryAssertions.assertThat(span)
-                  .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
-                  .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
-                  .hasAttribute(GEN_AI_SYSTEM, "openai")
-                  .hasAttributesSatisfying(
-                      att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
-                  .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
-                  .hasAttributesSatisfying(
-                      attribs -> {
-                        assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS))
-                            .containsExactly("stop");
-                      })
-                  .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
-                  .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 3L)
-                  .hasAttribute(SERVER_ADDRESS, "localhost")
-                  .hasAttribute(SERVER_PORT, (long) openai.getPort());
-            });
+        .satisfies(span -> {
+          OpenTelemetryAssertions.assertThat(span)
+              .hasAttribute(GEN_AI_OPERATION_NAME, "chat")
+              .hasAttribute(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)
+              .hasAttribute(GEN_AI_SYSTEM, "openai")
+              .hasAttributesSatisfying(
+                  att -> assertThat(att.get(GEN_AI_RESPONSE_ID)).startsWith("chatcmpl-"))
+              .hasAttribute(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL)
+              .hasAttributesSatisfying(attribs -> {
+                assertThat(attribs.get(GEN_AI_RESPONSE_FINISH_REASONS)).containsExactly("stop");
+              })
+              .hasAttribute(GEN_AI_USAGE_INPUT_TOKENS, 22L)
+              .hasAttribute(GEN_AI_USAGE_OUTPUT_TOKENS, 3L)
+              .hasAttribute(SERVER_ADDRESS, "localhost")
+              .hasAttribute(SERVER_PORT, (long) openai.getPort());
+        });
 
     assertThat(testing.logRecords()).isEmpty();
   }

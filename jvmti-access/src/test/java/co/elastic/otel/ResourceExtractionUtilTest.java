@@ -67,19 +67,16 @@ public class ResourceExtractionUtilTest {
     Path tmp =
         ResourceExtractionUtil.extractResourceToDirectory("test.txt", "test", ".tmp", tmpDir);
     Files.write(tmp, "changed".getBytes(StandardCharsets.UTF_8));
-    assertThatThrownBy(
-            () ->
-                ResourceExtractionUtil.extractResourceToDirectory(
-                    "test.txt", "test", ".tmp", tmpDir))
+    assertThatThrownBy(() ->
+            ResourceExtractionUtil.extractResourceToDirectory("test.txt", "test", ".tmp", tmpDir))
         .isInstanceOf(IllegalStateException.class);
   }
 
   @Test
   void exportResourceToDirectory_throwExceptionIfNotFound(@TempDir Path tmpDir) {
-    assertThatThrownBy(
-            () ->
-                ResourceExtractionUtil.extractResourceToDirectory(
-                    "nonexist", "nonexist", ".tmp", tmpDir))
+    assertThatThrownBy(() ->
+            ResourceExtractionUtil.extractResourceToDirectory(
+                "nonexist", "nonexist", ".tmp", tmpDir))
         .hasMessage("nonexist not found");
   }
 
@@ -94,13 +91,12 @@ public class ResourceExtractionUtilTest {
 
     for (int i = 0; i < nbThreads; i++) {
       futureList.add(
-          executorService.submit(
-              () -> {
-                countDownLatch.countDown();
-                countDownLatch.await();
-                return ResourceExtractionUtil.extractResourceToDirectory(
-                    "test.txt", tempFileNamePrefix, ".tmp", tmpDir);
-              }));
+          executorService.submit(() -> {
+            countDownLatch.countDown();
+            countDownLatch.await();
+            return ResourceExtractionUtil.extractResourceToDirectory(
+                "test.txt", tempFileNamePrefix, ".tmp", tmpDir);
+          }));
     }
 
     executorService.shutdown();

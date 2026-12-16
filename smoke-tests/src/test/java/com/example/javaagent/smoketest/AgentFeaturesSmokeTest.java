@@ -34,21 +34,19 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
 
   @BeforeAll
   static void start() {
-    startTestApp(
-        (container) -> {
-          // capture span stacktrace for any duration
-          container.addEnv("ELASTIC_OTEL_JAVA_SPAN_STACKTRACE_MIN_DURATION", "0ms");
-          // Capture HTTP request/response headers on server side
-          // header key should not be case-sensitive in config
-          container.addEnv("OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS", "hello");
-          container.addEnv(
-              "OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_RESPONSE_HEADERS", "Content-length,Date");
-          // Capture messaging headers
-          // Header name IS case-sensitive, syntax may be limited by implementation, for example JMS
-          // requires it to be a valid java identifier.
-          container.addEnv(
-              "OTEL_INSTRUMENTATION_MESSAGING_EXPERIMENTAL_CAPTURE_HEADERS", "My_Header");
-        });
+    startTestApp(container -> {
+      // capture span stacktrace for any duration
+      container.addEnv("ELASTIC_OTEL_JAVA_SPAN_STACKTRACE_MIN_DURATION", "0ms");
+      // Capture HTTP request/response headers on server side
+      // header key should not be case-sensitive in config
+      container.addEnv("OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS", "hello");
+      container.addEnv(
+          "OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_RESPONSE_HEADERS", "Content-length,Date");
+      // Capture messaging headers
+      // Header name IS case-sensitive, syntax may be limited by implementation, for example JMS
+      // requires it to be a valid java identifier.
+      container.addEnv("OTEL_INSTRUMENTATION_MESSAGING_EXPERIMENTAL_CAPTURE_HEADERS", "My_Header");
+    });
   }
 
   @AfterAll
@@ -67,9 +65,8 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
         .extracting("name", "kind")
         .containsOnly(tuple("GET /health", Span.SpanKind.SPAN_KIND_SERVER));
 
-    spans.forEach(
-        span ->
-            assertThat(getAttributes(span.getAttributesList())).containsKeys("code.stacktrace"));
+    spans.forEach(span ->
+        assertThat(getAttributes(span.getAttributesList())).containsKeys("code.stacktrace"));
   }
 
   @Test
@@ -85,12 +82,11 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
         .extracting("name", "kind")
         .containsOnly(tuple("GET /health", Span.SpanKind.SPAN_KIND_SERVER));
 
-    spans.forEach(
-        span ->
-            assertThat(getAttributes(span.getAttributesList()))
-                .containsEntry("http.request.header.hello", attributeArrayValue("World!"))
-                .containsEntry("http.response.header.content-length", attributeArrayValue("6"))
-                .containsKey("http.response.header.date"));
+    spans.forEach(span ->
+        assertThat(getAttributes(span.getAttributesList()))
+            .containsEntry("http.request.header.hello", attributeArrayValue("World!"))
+            .containsEntry("http.response.header.content-length", attributeArrayValue("6"))
+            .containsKey("http.response.header.date"));
   }
 
   @Test
@@ -112,11 +108,10 @@ class AgentFeaturesSmokeTest extends TestAppSmokeTest {
 
     spans.stream()
         .filter(span -> span.getKind() == Span.SpanKind.SPAN_KIND_PRODUCER)
-        .forEach(
-            span ->
-                assertThat(getAttributes(span.getAttributesList()))
-                    .containsEntry("messaging.destination.name", attributeValue("sync-queue"))
-                    .containsEntry(
-                        "messaging.header.My_Header", attributeArrayValue("my-header-value")));
+        .forEach(span ->
+            assertThat(getAttributes(span.getAttributesList()))
+                .containsEntry("messaging.destination.name", attributeValue("sync-queue"))
+                .containsEntry(
+                    "messaging.header.My_Header", attributeArrayValue("my-header-value")));
   }
 }

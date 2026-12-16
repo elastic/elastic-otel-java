@@ -107,25 +107,23 @@ public class SpanByIdSetTest {
     // added to the queue immediately, so we retry for a limited amount of time
     await()
         .atMost(Duration.ofSeconds(5))
-        .untilAsserted(
-            () -> {
-              set.expungeStaleEntries();
+        .untilAsserted(() -> {
+          set.expungeStaleEntries();
 
-              assertThat(set.size()).isEqualTo(1);
-              assertThat(set.get(sp1Ctx.getTraceId(), sp1Ctx.getSpanId())).isNull();
-              assertThat(set.get(sp2Ctx.getTraceId(), sp2Ctx.getSpanId())).isSameAs(span2);
-            });
+          assertThat(set.size()).isEqualTo(1);
+          assertThat(set.get(sp1Ctx.getTraceId(), sp1Ctx.getSpanId())).isNull();
+          assertThat(set.get(sp2Ctx.getTraceId(), sp2Ctx.getSpanId())).isSameAs(span2);
+        });
   }
 
   private static void waitToBeGCed(WeakReference<ReadableSpan> weakSp1) {
     await()
         .atMost(Duration.ofSeconds(10))
         .pollInterval(Duration.ofMillis(1))
-        .until(
-            () -> {
-              System.gc();
-              return weakSp1.get() == null;
-            });
+        .until(() -> {
+          System.gc();
+          return weakSp1.get() == null;
+        });
   }
 
   private ReadableSpan mockSpan() {

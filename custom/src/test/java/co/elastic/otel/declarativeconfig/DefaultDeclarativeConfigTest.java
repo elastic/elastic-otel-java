@@ -44,133 +44,129 @@ public class DefaultDeclarativeConfigTest {
   // in the configuration we provide.
   @Test
   void testDefaults() {
-    test(
-        (config) -> {
-          assertThat(config.getResource()).isNotNull();
-          assertThat(config.getResource().getAttributesList()).isNull();
+    test(config -> {
+      assertThat(config.getResource()).isNotNull();
+      assertThat(config.getResource().getAttributesList()).isNull();
 
-          assertThatJson(json(config.getResource())).inPath("attributes").isArray().isEmpty();
-          JsonListAssert detectorsAssert =
-              assertThatJson(json(config.getResource()))
-                  .inPath("detection/development.detectors")
-                  .isArray()
-                  .hasSize(11);
-
-          // those are the providers magically added by upstream and elastic distributions
-          detectorsAssert
-              .first()
-              .isEqualTo(json("{\"opentelemetry_javaagent_distribution\":null}"));
-          detectorsAssert.last().isEqualTo(json("{\"elastic_distribution\":null}"));
-
-          // those are the ones that should be included in the default configuration
-          detectorsAssert.contains(
-              json("{\"aws\":null}"),
-              json("{\"gcp\":null}"),
-              json("{\"azure\":null}"),
-              json("{\"app_server\":null}"),
-              json("{\"cloud_foundry\":null}"),
-              // TODO: maybe investigate why those are including empty objects
-              json("{\"process\":{}}"),
-              json("{\"container\":{}}"),
-              json("{\"service\":{}}"),
-              json("{\"host\":{}}"));
-
-          // propagators
-          assertThat(config.getPropagator()).describedAs("missing propagator").isNotNull();
-          assertThatJson(json(config.getPropagator()))
-              .inPath("composite")
+      assertThatJson(json(config.getResource())).inPath("attributes").isArray().isEmpty();
+      JsonListAssert detectorsAssert =
+          assertThatJson(json(config.getResource()))
+              .inPath("detection/development.detectors")
               .isArray()
-              .describedAs("propagators should contain tracecontext and baggage by default")
-              .containsExactlyInAnyOrder(json("{\"tracecontext\":{}}"), json("{\"baggage\":{}}"));
+              .hasSize(11);
 
-          // spans
-          assertThat(config.getTracerProvider()).isNotNull();
-          assertThat(config.getTracerProvider().getProcessors()).hasSize(4);
+      // those are the providers magically added by upstream and elastic distributions
+      detectorsAssert.first().isEqualTo(json("{\"opentelemetry_javaagent_distribution\":null}"));
+      detectorsAssert.last().isEqualTo(json("{\"elastic_distribution\":null}"));
 
-          // we don't check baggage configuration, just its presence by default
-          assertThatJson(json(config.getTracerProvider().getProcessors().get(0)))
-              .inPath("baggage")
-              .isObject();
+      // those are the ones that should be included in the default configuration
+      detectorsAssert.contains(
+          json("{\"aws\":null}"),
+          json("{\"gcp\":null}"),
+          json("{\"azure\":null}"),
+          json("{\"app_server\":null}"),
+          json("{\"cloud_foundry\":null}"),
+          // TODO: maybe investigate why those are including empty objects
+          json("{\"process\":{}}"),
+          json("{\"container\":{}}"),
+          json("{\"service\":{}}"),
+          json("{\"host\":{}}"));
 
-          // stacktrace processor does not have any configuration by default, thus we have to test
-          // for additional
-          // property presence without using json serialization.
-          assertThat(
-                  config
-                      .getTracerProvider()
-                      .getProcessors()
-                      .get(1)
-                      .getExtensionProperties()
-                      .containsKey("stacktrace/development"))
-              .describedAs("stacktrace processor should be present by default")
-              .isTrue();
+      // propagators
+      assertThat(config.getPropagator()).describedAs("missing propagator").isNotNull();
+      assertThatJson(json(config.getPropagator()))
+          .inPath("composite")
+          .isArray()
+          .describedAs("propagators should contain tracecontext and baggage by default")
+          .containsExactlyInAnyOrder(json("{\"tracecontext\":{}}"), json("{\"baggage\":{}}"));
 
-          assertThatJson(json(config.getTracerProvider().getProcessors().get(2)))
-              .inPath("inferred_spans/development")
-              .isObject()
-              .containsEntry("enabled", false) // opt-in, disabled by default
-              .containsEntry("logging_enabled", false); // silent by default
+      // spans
+      assertThat(config.getTracerProvider()).isNotNull();
+      assertThat(config.getTracerProvider().getProcessors()).hasSize(4);
 
-          assertThatJson(json(config.getTracerProvider().getProcessors().get(3)))
-              .inPath("batch.exporter.otlp_http")
-              .isObject()
-              .containsEntry("endpoint", "http://localhost:4318/v1/traces");
+      // we don't check baggage configuration, just its presence by default
+      assertThatJson(json(config.getTracerProvider().getProcessors().get(0)))
+          .inPath("baggage")
+          .isObject();
 
-          // metrics
-          assertThat(config.getMeterProvider()).isNotNull();
-          assertThat(config.getMeterProvider().getReaders()).hasSize(1);
-          assertThatJson(json(config.getMeterProvider().getReaders().get(0)))
-              .inPath("periodic.exporter.otlp_http")
-              .isObject()
-              .containsEntry("endpoint", "http://localhost:4318/v1/metrics")
-              .containsEntry("temporality_preference", "delta");
+      // stacktrace processor does not have any configuration by default, thus we have to test
+      // for additional
+      // property presence without using json serialization.
+      assertThat(
+              config
+                  .getTracerProvider()
+                  .getProcessors()
+                  .get(1)
+                  .getExtensionProperties()
+                  .containsKey("stacktrace/development"))
+          .describedAs("stacktrace processor should be present by default")
+          .isTrue();
 
-          // logs
-          assertThat(config.getLoggerProvider()).isNotNull();
-          assertThat(config.getLoggerProvider().getProcessors()).hasSize(2);
+      assertThatJson(json(config.getTracerProvider().getProcessors().get(2)))
+          .inPath("inferred_spans/development")
+          .isObject()
+          .containsEntry("enabled", false) // opt-in, disabled by default
+          .containsEntry("logging_enabled", false); // silent by default
 
-          // we don't check baggage configuration, just its presence by default
-          assertThatJson(json((config.getLoggerProvider().getProcessors().get(0))))
-              .inPath("baggage")
-              .isObject();
+      assertThatJson(json(config.getTracerProvider().getProcessors().get(3)))
+          .inPath("batch.exporter.otlp_http")
+          .isObject()
+          .containsEntry("endpoint", "http://localhost:4318/v1/traces");
 
-          assertThatJson(json((config.getLoggerProvider().getProcessors().get(1))))
-              .inPath("batch.exporter.otlp_http")
-              .isObject()
-              .containsEntry("endpoint", "http://localhost:4318/v1/logs");
+      // metrics
+      assertThat(config.getMeterProvider()).isNotNull();
+      assertThat(config.getMeterProvider().getReaders()).hasSize(1);
+      assertThatJson(json(config.getMeterProvider().getReaders().get(0)))
+          .inPath("periodic.exporter.otlp_http")
+          .isObject()
+          .containsEntry("endpoint", "http://localhost:4318/v1/metrics")
+          .containsEntry("temporality_preference", "delta");
 
-          SamplerModel sampler = config.getTracerProvider().getSampler();
-          assertThat(sampler).isNotNull();
+      // logs
+      assertThat(config.getLoggerProvider()).isNotNull();
+      assertThat(config.getLoggerProvider().getProcessors()).hasSize(2);
 
-          // we only check that we are using the rule-based sampler and that the default (last)
-          // is the one we expect with 100% sampling
-          assertThatJson(json(sampler)).inPath("composite/development.rule_based.rules").isArray();
-          List<ExperimentalComposableRuleBasedSamplerRuleModel> rules =
-              SamplerModelAccessor.getComposite(sampler).getRuleBased().getRules();
-          assertThatJson(json(rules.get(rules.size() - 1)))
-              .inPath("sampler.parent_threshold.root.probability.ratio")
-              .isNumber()
-              .isEqualByComparingTo("1.0");
+      // we don't check baggage configuration, just its presence by default
+      assertThatJson(json((config.getLoggerProvider().getProcessors().get(0))))
+          .inPath("baggage")
+          .isObject();
 
-          assertThat(OpenTelemetryConfigurationModelAccessor.getInstrumentation(config))
-              .isNotNull();
-          ExperimentalLanguageSpecificInstrumentationModel java =
-              OpenTelemetryConfigurationModelAccessor.getInstrumentation(config).getJava();
-          assertThat(java).isNotNull();
-          assertThatJson(json(java))
-              .describedAs("experimental jvm runtime telemetry metrics enabled by default")
-              .inPath("runtime_telemetry.emit_experimental_metrics/development")
-              .isBoolean()
-              .isTrue();
+      assertThatJson(json((config.getLoggerProvider().getProcessors().get(1))))
+          .inPath("batch.exporter.otlp_http")
+          .isObject()
+          .containsEntry("endpoint", "http://localhost:4318/v1/logs");
 
-          DistributionModel distribution = config.getDistribution();
-          assertThat(distribution).isNotNull();
-          assertThatJson(json(distribution))
-              .describedAs("experimental indy is enabled by default")
-              .inPath("javaagent.indy/development")
-              .isBoolean()
-              .isTrue();
-        });
+      SamplerModel sampler = config.getTracerProvider().getSampler();
+      assertThat(sampler).isNotNull();
+
+      // we only check that we are using the rule-based sampler and that the default (last)
+      // is the one we expect with 100% sampling
+      assertThatJson(json(sampler)).inPath("composite/development.rule_based.rules").isArray();
+      List<ExperimentalComposableRuleBasedSamplerRuleModel> rules =
+          SamplerModelAccessor.getComposite(sampler).getRuleBased().getRules();
+      assertThatJson(json(rules.get(rules.size() - 1)))
+          .inPath("sampler.parent_threshold.root.probability.ratio")
+          .isNumber()
+          .isEqualByComparingTo("1.0");
+
+      assertThat(OpenTelemetryConfigurationModelAccessor.getInstrumentation(config)).isNotNull();
+      ExperimentalLanguageSpecificInstrumentationModel java =
+          OpenTelemetryConfigurationModelAccessor.getInstrumentation(config).getJava();
+      assertThat(java).isNotNull();
+      assertThatJson(json(java))
+          .describedAs("experimental jvm runtime telemetry metrics enabled by default")
+          .inPath("runtime_telemetry.emit_experimental_metrics/development")
+          .isBoolean()
+          .isTrue();
+
+      DistributionModel distribution = config.getDistribution();
+      assertThat(distribution).isNotNull();
+      assertThatJson(json(distribution))
+          .describedAs("experimental indy is enabled by default")
+          .inPath("javaagent.indy/development")
+          .isBoolean()
+          .isTrue();
+    });
   }
 
   private static void test(Consumer<OpenTelemetryConfigurationModel> configChecks) {

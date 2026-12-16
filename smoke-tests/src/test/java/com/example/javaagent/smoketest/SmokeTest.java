@@ -200,7 +200,7 @@ abstract class SmokeTest {
   }
 
   protected static GenericContainer<?> startMockServer() {
-    return startMockServer((container) -> {});
+    return startMockServer(container -> {});
   }
 
   protected static GenericContainer<?> startMockServer(
@@ -245,16 +245,15 @@ abstract class SmokeTest {
   static void afterAll() {
     backend.stop();
 
-    startedContainers.forEach(
-        c -> {
-          if (c.isRunning()) {
-            logger.warn(
-                "test container not properly terminated by test : {} {}",
-                c.getImage(),
-                c.getContainerId());
-            c.stop();
-          }
-        });
+    startedContainers.forEach(c -> {
+      if (c.isRunning()) {
+        logger.warn(
+            "test container not properly terminated by test : {} {}",
+            c.getImage(),
+            c.getContainerId());
+        c.stop();
+      }
+    });
   }
 
   protected static String getUrl(GenericContainer<?> target, String path, int port) {
@@ -291,10 +290,8 @@ abstract class SmokeTest {
         traces.stream()
             .flatMap(it -> it.getResourceSpansList().stream())
             .flatMap(it -> it.getResource().getAttributesList().stream())
-            .filter(
-                kv ->
-                    kv.getKey().equals(resourceName)
-                        && kv.getValue().getStringValue().equals(value))
+            .filter(kv ->
+                kv.getKey().equals(resourceName) && kv.getValue().getStringValue().equals(value))
             .count();
   }
 
@@ -308,10 +305,9 @@ abstract class SmokeTest {
     return (int)
         getSpanStream(traces)
             .flatMap(it -> it.getAttributesList().stream())
-            .filter(
-                kv ->
-                    kv.getKey().equals(attributeName)
-                        && kv.getValue().getStringValue().equals(attributeValue))
+            .filter(kv ->
+                kv.getKey().equals(attributeName)
+                    && kv.getValue().getStringValue().equals(attributeValue))
             .count();
   }
 
@@ -327,18 +323,17 @@ abstract class SmokeTest {
       String content = waitForContent();
 
       return StreamSupport.stream(OBJECT_MAPPER.readTree(content).spliterator(), false)
-          .map(
-              it -> {
-                ExportTraceServiceRequest.Builder builder = ExportTraceServiceRequest.newBuilder();
-                // TODO(anuraaga): Register parser into object mapper to avoid de -> re ->
-                // deserialize.
-                try {
-                  JsonFormat.parser().merge(OBJECT_MAPPER.writeValueAsString(it), builder);
-                } catch (InvalidProtocolBufferException | JsonProcessingException e) {
-                  e.printStackTrace();
-                }
-                return builder.build();
-              })
+          .map(it -> {
+            ExportTraceServiceRequest.Builder builder = ExportTraceServiceRequest.newBuilder();
+            // TODO(anuraaga): Register parser into object mapper to avoid de -> re ->
+            // deserialize.
+            try {
+              JsonFormat.parser().merge(OBJECT_MAPPER.writeValueAsString(it), builder);
+            } catch (InvalidProtocolBufferException | JsonProcessingException e) {
+              e.printStackTrace();
+            }
+            return builder.build();
+          })
           .collect(Collectors.toList());
 
     } catch (IOException e) {
@@ -413,14 +408,13 @@ abstract class SmokeTest {
     traces.stream()
         .flatMap(it -> it.getResourceSpansList().stream())
         .flatMap(it -> it.getResource().getAttributesList().stream())
-        .forEach(
-            kv -> {
-              AnyValue existingEntry = attributes.putIfAbsent(kv.getKey(), kv.getValue());
-              if (existingEntry != null && !existingEntry.equals(kv.getValue())) {
-                throw new IllegalStateException(
-                    "duplicate resource attribute key with distinct values" + kv.getKey());
-              }
-            });
+        .forEach(kv -> {
+          AnyValue existingEntry = attributes.putIfAbsent(kv.getKey(), kv.getValue());
+          if (existingEntry != null && !existingEntry.equals(kv.getValue())) {
+            throw new IllegalStateException(
+                "duplicate resource attribute key with distinct values" + kv.getKey());
+          }
+        });
     return attributes;
   }
 

@@ -46,11 +46,10 @@ public class EventLoggingStreamedResponse implements StreamResponse<ChatCompleti
   @Override
   public Stream<ChatCompletionChunk> stream() {
     return delegate.stream()
-        .filter(
-            chunk -> {
-              onChunkReceive(chunk);
-              return true;
-            });
+        .filter(chunk -> {
+          onChunkReceive(chunk);
+          return true;
+        });
   }
 
   private void onChunkReceive(ChatCompletionChunk completionMessage) {
