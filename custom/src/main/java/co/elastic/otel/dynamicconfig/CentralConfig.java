@@ -85,24 +85,22 @@ public class CentralConfig {
             .setClientCertificatePath(clientCertificate)
             .build();
 
-    opampManager.start(
-        configuration -> {
-          logger.fine("Received configuration: " + configuration);
-          Configs.applyConfigurations(configuration, opampManager);
-          return OpampManager.CentralConfigurationProcessor.Result.SUCCESS;
-        });
+    opampManager.start(configuration -> {
+      logger.fine("Received configuration: " + configuration);
+      Configs.applyConfigurations(configuration, opampManager);
+      return OpampManager.CentralConfigurationProcessor.Result.SUCCESS;
+    });
 
     Runtime.getRuntime()
         .addShutdownHook(
-            new Thread(
-                () -> {
-                  logger.info("Shutting down OpAMP client for: " + serviceName);
-                  try {
-                    opampManager.close();
-                  } catch (IOException e) {
-                    logger.log(Level.SEVERE, "Error during OpAMP shutdown", e);
-                  }
-                }));
+            new Thread(() -> {
+              logger.info("Shutting down OpAMP client for: " + serviceName);
+              try {
+                opampManager.close();
+              } catch (IOException e) {
+                logger.log(Level.SEVERE, "Error during OpAMP shutdown", e);
+              }
+            }));
   }
 
   // package private for testing
@@ -172,12 +170,11 @@ public class CentralConfig {
         Map<String, String> configuration, OpampManager opampManager) {
       Set<String> copyOfCurrentNonDefaultConfigsApplied =
           new HashSet<>(currentNonDefaultConfigsApplied);
-      configuration.forEach(
-          (configurationName, configurationValue) -> {
-            copyOfCurrentNonDefaultConfigsApplied.remove(configurationName);
-            applyConfiguration(configurationName, configurationValue, opampManager);
-            currentNonDefaultConfigsApplied.add(configurationName);
-          });
+      configuration.forEach((configurationName, configurationValue) -> {
+        copyOfCurrentNonDefaultConfigsApplied.remove(configurationName);
+        applyConfiguration(configurationName, configurationValue, opampManager);
+        currentNonDefaultConfigsApplied.add(configurationName);
+      });
       if (!copyOfCurrentNonDefaultConfigsApplied.isEmpty()) {
         // We have configs that were applied previously but have now been set back to default and
         // have been removed from the configs being sent - so for all of these we need to set the

@@ -57,11 +57,10 @@ class StreamedMessageBuffer {
         toolCall.type().ifPresent(type -> buffer.type = type.toString());
         toolCall
             .function()
-            .ifPresent(
-                function -> {
-                  function.name().ifPresent(name -> buffer.function.name = name);
-                  function.arguments().ifPresent(args -> buffer.function.arguments.append(args));
-                });
+            .ifPresent(function -> {
+              function.name().ifPresent(name -> buffer.function.name = name);
+              function.arguments().ifPresent(args -> buffer.function.arguments.append(args));
+            });
       }
     }
   }

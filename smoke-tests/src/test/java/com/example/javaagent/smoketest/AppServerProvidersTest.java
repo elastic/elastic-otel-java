@@ -62,23 +62,20 @@ public class AppServerProvidersTest extends SmokeTest {
     target =
         testTarget("tomcat:latest")
             .withBaseEnvironmentVariables(true)
-            .customize(
-                container ->
-                    container
-                        .withExposedPorts(PORT)
-                        .waitingFor(Wait.forListeningPorts(PORT))
-                        .withCopyFileToContainer(
-                            MountableFile.forHostPath(testAppWar),
-                            "/usr/local/tomcat/webapps/app.war"))
+            .customize(container ->
+                container
+                    .withExposedPorts(PORT)
+                    .waitingFor(Wait.forListeningPorts(PORT))
+                    .withCopyFileToContainer(
+                        MountableFile.forHostPath(testAppWar), "/usr/local/tomcat/webapps/app.war"))
             .start();
 
     await()
         .atMost(Duration.ofSeconds(30))
-        .untilAsserted(
-            () -> {
-              assertThatNoException()
-                  .isThrownBy(() -> doRequest(getUrl("/app/"), okResponseBody("home sweet home")));
-            });
+        .untilAsserted(() -> {
+          assertThatNoException()
+              .isThrownBy(() -> doRequest(getUrl("/app/"), okResponseBody("home sweet home")));
+        });
 
     checkTracesResources(
         attributes ->

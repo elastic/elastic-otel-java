@@ -101,30 +101,24 @@ public class UserAgentHeaderTest {
                     .withBody("{\"status\": \"ok\"}")));
 
     try (GenericContainer<?> container =
-        runTestApp(
-            cont ->
-                cont.withEnv("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
-                    .withEnv(
-                        "OTEL_EXPORTER_OTLP_ENDPOINT", "http://" + wiremockHostFromContainer()))) {
+        runTestApp(cont ->
+            cont.withEnv("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
+                .withEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://" + wiremockHostFromContainer()))) {
 
       await()
           .atMost(Duration.ofSeconds(10))
-          .untilAsserted(
-              () -> {
-                // Traces ands logs are generated via the container health check
-                verify(
-                    postRequestedFor(urlEqualTo("/v1/traces"))
-                        .withHeader(
-                            "User-Agent", equalTo("elastic-otlp-http-java/" + AGENT_VERSION)));
-                verify(
-                    postRequestedFor(urlEqualTo("/v1/metrics"))
-                        .withHeader(
-                            "User-Agent", equalTo("elastic-otlp-http-java/" + AGENT_VERSION)));
-                verify(
-                    postRequestedFor(urlEqualTo("/v1/logs"))
-                        .withHeader(
-                            "User-Agent", equalTo("elastic-otlp-http-java/" + AGENT_VERSION)));
-              });
+          .untilAsserted(() -> {
+            // Traces ands logs are generated via the container health check
+            verify(
+                postRequestedFor(urlEqualTo("/v1/traces"))
+                    .withHeader("User-Agent", equalTo("elastic-otlp-http-java/" + AGENT_VERSION)));
+            verify(
+                postRequestedFor(urlEqualTo("/v1/metrics"))
+                    .withHeader("User-Agent", equalTo("elastic-otlp-http-java/" + AGENT_VERSION)));
+            verify(
+                postRequestedFor(urlEqualTo("/v1/logs"))
+                    .withHeader("User-Agent", equalTo("elastic-otlp-http-java/" + AGENT_VERSION)));
+          });
     }
   }
 
@@ -144,35 +138,28 @@ public class UserAgentHeaderTest {
             .willReturn(aResponse().withStatus(200)));
 
     try (GenericContainer<?> container =
-        runTestApp(
-            cont ->
-                cont.withEnv("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc")
-                    .withEnv(
-                        "OTEL_EXPORTER_OTLP_ENDPOINT", "http://" + wiremockHostFromContainer()))) {
+        runTestApp(cont ->
+            cont.withEnv("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc")
+                .withEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://" + wiremockHostFromContainer()))) {
 
       await()
           .atMost(Duration.ofSeconds(10))
-          .untilAsserted(
-              () -> {
-                // Traces ands logs are generated via the container health check
-                verify(
-                    postRequestedFor(
-                            urlEqualTo(
-                                "/opentelemetry.proto.collector.trace.v1.TraceService/Export"))
-                        .withHeader(
-                            "User-Agent", equalTo("elastic-otlp-grpc-java/" + AGENT_VERSION)));
-                verify(
-                    postRequestedFor(
-                            urlEqualTo(
-                                "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export"))
-                        .withHeader(
-                            "User-Agent", equalTo("elastic-otlp-grpc-java/" + AGENT_VERSION)));
-                verify(
-                    postRequestedFor(
-                            urlEqualTo("/opentelemetry.proto.collector.logs.v1.LogsService/Export"))
-                        .withHeader(
-                            "User-Agent", equalTo("elastic-otlp-grpc-java/" + AGENT_VERSION)));
-              });
+          .untilAsserted(() -> {
+            // Traces ands logs are generated via the container health check
+            verify(
+                postRequestedFor(
+                        urlEqualTo("/opentelemetry.proto.collector.trace.v1.TraceService/Export"))
+                    .withHeader("User-Agent", equalTo("elastic-otlp-grpc-java/" + AGENT_VERSION)));
+            verify(
+                postRequestedFor(
+                        urlEqualTo(
+                            "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export"))
+                    .withHeader("User-Agent", equalTo("elastic-otlp-grpc-java/" + AGENT_VERSION)));
+            verify(
+                postRequestedFor(
+                        urlEqualTo("/opentelemetry.proto.collector.logs.v1.LogsService/Export"))
+                    .withHeader("User-Agent", equalTo("elastic-otlp-grpc-java/" + AGENT_VERSION)));
+          });
     }
   }
 

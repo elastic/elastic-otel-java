@@ -33,23 +33,22 @@ public class RuntimeAttachSmokeTest extends TestAppSmokeTest {
 
   @BeforeAll
   public static void start() {
-    startTestApp(
-        container -> {
-          String jvmOptions = container.getEnvMap().get("JAVA_TOOL_OPTIONS");
-          if (jvmOptions != null) {
-            // remove '-javaagent' from JVM args
-            jvmOptions =
-                Arrays.asList(jvmOptions.split(" ")).stream()
-                    .map(String::trim)
-                    .filter(s -> !s.isEmpty())
-                    .filter(s -> !s.startsWith("-javaagent:"))
-                    .collect(Collectors.joining());
-            container.withEnv("JAVA_TOOL_OPTIONS", jvmOptions);
-          }
+    startTestApp(container -> {
+      String jvmOptions = container.getEnvMap().get("JAVA_TOOL_OPTIONS");
+      if (jvmOptions != null) {
+        // remove '-javaagent' from JVM args
+        jvmOptions =
+            Arrays.asList(jvmOptions.split(" ")).stream()
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .filter(s -> !s.startsWith("-javaagent:"))
+                .collect(Collectors.joining());
+        container.withEnv("JAVA_TOOL_OPTIONS", jvmOptions);
+      }
 
-          // make the app use runtime-attach
-          container.withEnv("EDOT_RUNTIME_ATTACH", "true");
-        });
+      // make the app use runtime-attach
+      container.withEnv("EDOT_RUNTIME_ATTACH", "true");
+    });
   }
 
   @AfterAll

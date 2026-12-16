@@ -69,38 +69,34 @@ public class ElasticAutoConfigurationCustomizerProvider
   public void customize(AutoConfigurationCustomizer autoConfiguration) {
     // Order is important: headers and server certificate bypass need access to the unwrapped
     // exporters and must execute first
-    autoConfiguration.addSpanExporterCustomizer(
-        (exporter, config) -> {
-          exporter = ElasticUserAgentHeader.configureIfPossible(exporter);
-          exporter = ElasticVerifyServerCert.configureIfPossible(exporter, config);
-          SpanNameSettings spanNameSettings = SpanNameSettings.getInstance();
-          spanNameSettings.init(config);
-          exporter = new SpanNamingSpanExporter(exporter, spanNameSettings);
-          return BlockableSpanExporter.createCustomInstance(exporter);
-        });
-    autoConfiguration.addMetricExporterCustomizer(
-        (exporter, config) -> {
-          exporter = ElasticUserAgentHeader.configureIfPossible(exporter);
-          exporter = ElasticVerifyServerCert.configureIfPossible(exporter, config);
-          return BlockableMetricExporter.createCustomInstance(exporter);
-        });
-    autoConfiguration.addLogRecordExporterCustomizer(
-        (exporter, config) -> {
-          exporter = ElasticUserAgentHeader.configureIfPossible(exporter);
-          exporter = ElasticVerifyServerCert.configureIfPossible(exporter, config);
-          return BlockableLogRecordExporter.createCustomInstance(exporter);
-        });
+    autoConfiguration.addSpanExporterCustomizer((exporter, config) -> {
+      exporter = ElasticUserAgentHeader.configureIfPossible(exporter);
+      exporter = ElasticVerifyServerCert.configureIfPossible(exporter, config);
+      SpanNameSettings spanNameSettings = SpanNameSettings.getInstance();
+      spanNameSettings.init(config);
+      exporter = new SpanNamingSpanExporter(exporter, spanNameSettings);
+      return BlockableSpanExporter.createCustomInstance(exporter);
+    });
+    autoConfiguration.addMetricExporterCustomizer((exporter, config) -> {
+      exporter = ElasticUserAgentHeader.configureIfPossible(exporter);
+      exporter = ElasticVerifyServerCert.configureIfPossible(exporter, config);
+      return BlockableMetricExporter.createCustomInstance(exporter);
+    });
+    autoConfiguration.addLogRecordExporterCustomizer((exporter, config) -> {
+      exporter = ElasticUserAgentHeader.configureIfPossible(exporter);
+      exporter = ElasticVerifyServerCert.configureIfPossible(exporter, config);
+      return BlockableLogRecordExporter.createCustomInstance(exporter);
+    });
 
     autoConfiguration.addPropertiesCustomizer(
         ElasticAutoConfigurationCustomizerProvider::propertiesCustomizer);
     autoConfiguration.addResourceCustomizer(resourceProviders());
     // make sure this comes after anything that might set the service name
-    autoConfiguration.addTracerProviderCustomizer(
-        (providerBuilder, properties) -> {
-          CentralConfig.init(providerBuilder, properties);
-          AgentLog.addSpanLoggingIfRequired(providerBuilder, properties);
-          return providerBuilder;
-        });
+    autoConfiguration.addTracerProviderCustomizer((providerBuilder, properties) -> {
+      CentralConfig.init(providerBuilder, properties);
+      AgentLog.addSpanLoggingIfRequired(providerBuilder, properties);
+      return providerBuilder;
+    });
   }
 
   static Map<String, String> propertiesCustomizer(ConfigProperties configProperties) {

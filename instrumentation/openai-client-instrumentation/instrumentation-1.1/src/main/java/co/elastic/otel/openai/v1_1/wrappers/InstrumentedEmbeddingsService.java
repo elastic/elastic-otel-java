@@ -80,11 +80,10 @@ public class InstrumentedEmbeddingsService
                       .put(GEN_AI_REQUEST_MODEL, request.model().toString());
                   request
                       .encodingFormat()
-                      .ifPresent(
-                          format ->
-                              attributes.put(
-                                  GEN_AI_REQUEST_ENCODING_FORMATS,
-                                  Collections.singletonList(format.toString())));
+                      .ifPresent(format ->
+                          attributes.put(
+                              GEN_AI_REQUEST_ENCODING_FORMATS,
+                              Collections.singletonList(format.toString())));
                 }
 
                 @Override

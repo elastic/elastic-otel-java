@@ -31,7 +31,7 @@ public class LegacyConfigurations {
   }
 
   protected List<ConfigurationOption> getAllImplementedOptions() {
-    return allOptions.stream().filter((o) -> o.isImplemented()).collect(Collectors.toList());
+    return allOptions.stream().filter(o -> o.isImplemented()).collect(Collectors.toList());
   }
 
   protected void addUnspecifiedOption(String configurationOption) {

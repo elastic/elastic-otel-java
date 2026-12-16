@@ -79,23 +79,22 @@ public class UniversalProfilingProcessorAutoConfig
     }
 
     PropertiesApplier props = new PropertiesApplier(properties);
-    registerer.register(
-        next -> {
-          try {
-            UniversalProfilingProcessorBuilder builder =
-                UniversalProfilingProcessor.builder(next, resource);
-            builder.delayActivationAfterProfilerRegistration(enabled == EnabledOptions.AUTO);
-            props.applyInt(BUFFER_SIZE_OPTION, builder::bufferSize);
-            props.applyString(SOCKET_DIR_OPTION, builder::socketDir);
-            props.applyBool(VIRTUAL_THREAD_SUPPORT_OPTION, builder::virtualThreadSupportEnabled);
-            return builder.build();
-          } catch (Exception e) {
-            logger.log(
-                Level.SEVERE,
-                "Failed to initialize universal profiling integration, the feature won't work",
-                e);
-            return next;
-          }
-        });
+    registerer.register(next -> {
+      try {
+        UniversalProfilingProcessorBuilder builder =
+            UniversalProfilingProcessor.builder(next, resource);
+        builder.delayActivationAfterProfilerRegistration(enabled == EnabledOptions.AUTO);
+        props.applyInt(BUFFER_SIZE_OPTION, builder::bufferSize);
+        props.applyString(SOCKET_DIR_OPTION, builder::socketDir);
+        props.applyBool(VIRTUAL_THREAD_SUPPORT_OPTION, builder::virtualThreadSupportEnabled);
+        return builder.build();
+      } catch (Exception e) {
+        logger.log(
+            Level.SEVERE,
+            "Failed to initialize universal profiling integration, the feature won't work",
+            e);
+        return next;
+      }
+    });
   }
 }

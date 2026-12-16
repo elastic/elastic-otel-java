@@ -140,15 +140,14 @@ public class AbstractSimpleChainingSpanProcessorTest {
 
       assertThat(spans.getFinishedSpanItems())
           .hasSize(1)
-          .anySatisfy(
-              span -> {
-                Attributes attribs = span.getAttributes();
-                assertThat(attribs)
-                    .hasSize(3)
-                    .containsEntry(keepMeKey, "keep-me-original")
-                    .containsEntry(updateMeKey, "updated")
-                    .containsEntry(addMeKey, "added");
-              });
+          .anySatisfy(span -> {
+            Attributes attribs = span.getAttributes();
+            assertThat(attribs)
+                .hasSize(3)
+                .containsEntry(keepMeKey, "keep-me-original")
+                .containsEntry(updateMeKey, "updated")
+                .containsEntry(addMeKey, "added");
+          });
     }
   }
 

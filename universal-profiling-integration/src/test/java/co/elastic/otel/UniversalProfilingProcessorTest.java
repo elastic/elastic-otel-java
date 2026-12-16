@@ -361,33 +361,23 @@ public class UniversalProfilingProcessorTest {
         // now the background thread should consume those messages and flush the spans
         await()
             .atMost(Duration.ofSeconds(10))
-            .untilAsserted(
-                () -> {
-                  List<SpanData> spanData = spans.getFinishedSpanItems();
-                  assertThat(spanData)
-                      .hasSize(2)
-                      .anySatisfy(sp -> assertThat(sp).hasName("span1"))
-                      .anySatisfy(sp -> assertThat(sp).hasName("span2"));
+            .untilAsserted(() -> {
+              List<SpanData> spanData = spans.getFinishedSpanItems();
+              assertThat(spanData)
+                  .hasSize(2)
+                  .anySatisfy(sp -> assertThat(sp).hasName("span1"))
+                  .anySatisfy(sp -> assertThat(sp).hasName("span2"));
 
-                  SpanData sp1Data =
-                      spanData.stream()
-                          .filter(sp -> sp.getName().equals("span1"))
-                          .findFirst()
-                          .get();
-                  assertThat(
-                          sp1Data.getAttributes().get(ElasticAttributes.PROFILER_STACK_TRACE_IDS))
-                      .containsExactlyInAnyOrder(base64(st1), base64(st3), base64(st3));
+              SpanData sp1Data =
+                  spanData.stream().filter(sp -> sp.getName().equals("span1")).findFirst().get();
+              assertThat(sp1Data.getAttributes().get(ElasticAttributes.PROFILER_STACK_TRACE_IDS))
+                  .containsExactlyInAnyOrder(base64(st1), base64(st3), base64(st3));
 
-                  SpanData sp2Data =
-                      spanData.stream()
-                          .filter(sp -> sp.getName().equals("span2"))
-                          .findFirst()
-                          .get();
-                  assertThat(
-                          sp2Data.getAttributes().get(ElasticAttributes.PROFILER_STACK_TRACE_IDS))
-                      .containsExactlyInAnyOrder(
-                          base64(st2), base64(st2), base64(st2), base64(st3));
-                });
+              SpanData sp2Data =
+                  spanData.stream().filter(sp -> sp.getName().equals("span2")).findFirst().get();
+              assertThat(sp2Data.getAttributes().get(ElasticAttributes.PROFILER_STACK_TRACE_IDS))
+                  .containsExactlyInAnyOrder(base64(st2), base64(st2), base64(st2), base64(st3));
+            });
       }
     }
 
@@ -398,11 +388,10 @@ public class UniversalProfilingProcessorTest {
       AtomicLong clock = new AtomicLong(0L);
 
       try (OpenTelemetrySdk sdk =
-          initSdk(
-              builder ->
-                  builder
-                      .clock(() -> clock.get() * 1_000_0000L)
-                      .delayActivationAfterProfilerRegistration(activeOnlyAfterRegistration))) {
+          initSdk(builder ->
+              builder
+                  .clock(() -> clock.get() * 1_000_0000L)
+                  .delayActivationAfterProfilerRegistration(activeOnlyAfterRegistration))) {
         Tracer tracer = sdk.getTracer("test-tracer");
 
         Span span1 = tracer.spanBuilder("span1").startSpan();
@@ -444,11 +433,10 @@ public class UniversalProfilingProcessorTest {
         assertThat(spans.getFinishedSpanItems())
             .hasSize(1)
             .first()
-            .satisfies(
-                span -> {
-                  assertThat(span.getResource().getAttributes())
-                      .containsEntry(HostIncubatingAttributes.HOST_ID, "host1");
-                });
+            .satisfies(span -> {
+              assertThat(span.getResource().getAttributes())
+                  .containsEntry(HostIncubatingAttributes.HOST_ID, "host1");
+            });
         spans.reset();
 
         // check that the processor also reacts to subsequent registrations, e.g. due to profiler
@@ -465,11 +453,10 @@ public class UniversalProfilingProcessorTest {
         assertThat(spans.getFinishedSpanItems())
             .hasSize(1)
             .first()
-            .satisfies(
-                span -> {
-                  assertThat(span.getResource().getAttributes())
-                      .containsEntry(HostIncubatingAttributes.HOST_ID, "host1");
-                });
+            .satisfies(span -> {
+              assertThat(span.getResource().getAttributes())
+                  .containsEntry(HostIncubatingAttributes.HOST_ID, "host1");
+            });
       }
     }
 
@@ -509,12 +496,11 @@ public class UniversalProfilingProcessorTest {
 
         assertThat(spans.getFinishedSpanItems())
             .hasSize(1)
-            .anySatisfy(
-                sp -> {
-                  assertThat(sp).hasName("span1");
-                  assertThat(sp.getAttributes().get(ElasticAttributes.PROFILER_STACK_TRACE_IDS))
-                      .isNull();
-                });
+            .anySatisfy(sp -> {
+              assertThat(sp).hasName("span1");
+              assertThat(sp.getAttributes().get(ElasticAttributes.PROFILER_STACK_TRACE_IDS))
+                  .isNull();
+            });
       }
     }
 
@@ -536,12 +522,11 @@ public class UniversalProfilingProcessorTest {
 
         assertThat(spans.getFinishedSpanItems())
             .hasSize(1)
-            .anySatisfy(
-                sp -> {
-                  assertThat(sp).hasName("child");
-                  assertThat(sp.getAttributes().get(ElasticAttributes.PROFILER_STACK_TRACE_IDS))
-                      .isNull();
-                });
+            .anySatisfy(sp -> {
+              assertThat(sp).hasName("child");
+              assertThat(sp.getAttributes().get(ElasticAttributes.PROFILER_STACK_TRACE_IDS))
+                  .isNull();
+            });
       }
     }
 
@@ -564,12 +549,11 @@ public class UniversalProfilingProcessorTest {
 
       assertThat(spans.getFinishedSpanItems())
           .hasSize(1)
-          .anySatisfy(
-              sp -> {
-                assertThat(sp).hasName("root");
-                assertThat(sp.getAttributes().get(ElasticAttributes.PROFILER_STACK_TRACE_IDS))
-                    .containsExactly(base64(st1));
-              });
+          .anySatisfy(sp -> {
+            assertThat(sp).hasName("root");
+            assertThat(sp.getAttributes().get(ElasticAttributes.PROFILER_STACK_TRACE_IDS))
+                .containsExactly(base64(st1));
+          });
     }
 
     @Test
@@ -644,11 +628,10 @@ public class UniversalProfilingProcessorTest {
         await()
             .atMost(Duration.ofSeconds(10))
             .pollInterval(Duration.ofMillis(1))
-            .untilAsserted(
-                () -> {
-                  System.gc();
-                  assertThat(weakSpan.get()).isNull();
-                });
+            .untilAsserted(() -> {
+              System.gc();
+              assertThat(weakSpan.get()).isNull();
+            });
       }
     }
 

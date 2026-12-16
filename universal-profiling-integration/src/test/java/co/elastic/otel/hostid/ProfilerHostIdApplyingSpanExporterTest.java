@@ -64,11 +64,10 @@ public class ProfilerHostIdApplyingSpanExporterTest {
       assertThat(exporter.getFinishedSpanItems())
           .hasSize(1)
           .first()
-          .satisfies(
-              data ->
-                  assertThat(data.getResource().getAttributes())
-                      .containsEntry("custom", "foobar")
-                      .containsEntry(HostIncubatingAttributes.HOST_ID, "hooray"));
+          .satisfies(data ->
+              assertThat(data.getResource().getAttributes())
+                  .containsEntry("custom", "foobar")
+                  .containsEntry(HostIncubatingAttributes.HOST_ID, "hooray"));
 
       Resource updated = exporter.getFinishedSpanItems().get(0).getResource();
 
@@ -87,11 +86,10 @@ public class ProfilerHostIdApplyingSpanExporterTest {
       assertThat(exporter.getFinishedSpanItems())
           .hasSize(1)
           .first()
-          .satisfies(
-              data ->
-                  assertThat(data.getResource().getAttributes())
-                      .containsEntry("custom", "foobar")
-                      .containsEntry(HostIncubatingAttributes.HOST_ID, "changed!"));
+          .satisfies(data ->
+              assertThat(data.getResource().getAttributes())
+                  .containsEntry("custom", "foobar")
+                  .containsEntry(HostIncubatingAttributes.HOST_ID, "changed!"));
 
       // and finally a reset
       ProfilerProvidedHostId.set("");
