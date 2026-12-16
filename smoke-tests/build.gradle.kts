@@ -43,11 +43,18 @@ tasks {
     val weblogicWarFile = provider { weblogicWarOnly.files.first { it.name.endsWith(".war") } }
     inputs.files(weblogicWarOnly).withPropertyName("testAppWeblogicWar")
 
+    // the WebLogic smoke test is skipped when the image is not available locally, unless it is
+    // explicitly enabled with -Dio.opentelemetry.smoketest.weblogic.enabled=true, then it fails
+    val weblogicEnabled =
+      providers.systemProperty("io.opentelemetry.smoketest.weblogic.enabled").orElse("false")
+    inputs.property("weblogicEnabled", weblogicEnabled)
+
     doFirst {
       jvmArgs(
         "-Dio.opentelemetry.smoketest.agent.shadowJar.path=${agentJarPath.get()}",
         "-Dio.opentelemetry.smoketest.agent.testAppWar.path=${warFile.get()}",
         "-Dio.opentelemetry.smoketest.agent.testAppWeblogicWar.path=${weblogicWarFile.get()}",
+        "-Dio.opentelemetry.smoketest.weblogic.enabled=${weblogicEnabled.get()}",
       )
     }
   }

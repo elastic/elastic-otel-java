@@ -45,7 +45,7 @@ import org.testcontainers.utility.MountableFile;
  *
  * <p>The Oracle WebLogic images require an authenticated Oracle Container Registry login and
  * license acceptance, they are never pulled automatically and the test is skipped when the image is
- * not available locally.
+ * not available locally, unless {@code -Dio.opentelemetry.smoketest.weblogic.enabled=true} is set.
  */
 public class WeblogicSmokeTest extends SmokeTest {
 
@@ -64,9 +64,14 @@ public class WeblogicSmokeTest extends SmokeTest {
 
   @BeforeAll
   static void checkWeblogicImage() {
+    // when explicitly enabled, the test must fail if the image is not available
     assumeTrue(
-        isImageAvailableLocally(IMAGE),
-        "Skipping WebLogic smoke test because " + IMAGE + " is not pulled locally");
+        Boolean.getBoolean("io.opentelemetry.smoketest.weblogic.enabled")
+            || isImageAvailableLocally(IMAGE),
+        "Skipping WebLogic smoke test because "
+            + IMAGE
+            + " is not pulled locally (pull it or pass"
+            + " -Dio.opentelemetry.smoketest.weblogic.enabled=true)");
 
     String envPath = System.getProperty("io.opentelemetry.smoketest.agent.testAppWeblogicWar.path");
     assertThat(envPath).describedAs("missing WebLogic test war file").isNotNull();
