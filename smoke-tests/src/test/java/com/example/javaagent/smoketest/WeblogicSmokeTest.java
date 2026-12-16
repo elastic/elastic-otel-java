@@ -32,7 +32,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
@@ -116,7 +115,6 @@ public class WeblogicSmokeTest extends SmokeTest {
   }
 
   @Test
-  @Disabled("T3 protocol is not supported yet, there is no distributed trace")
   void distributedTraceWithT3() {
     startInstances();
 

@@ -65,9 +65,12 @@ public class CallServlet extends HttpServlet {
     Hashtable<String, String> env = new Hashtable<>();
     env.put(Context.INITIAL_CONTEXT_FACTORY, WL_CONTEXT_FACTORY);
     env.put(Context.PROVIDER_URL, url);
-    // credentials of the sample domain, can be overridden with environment variables
-    env.put(Context.SECURITY_PRINCIPAL, getenv("WLS_USER", "weblogic"));
-    env.put(Context.SECURITY_CREDENTIALS, getenv("WLS_PASSWORD", "Welcome12345"));
+    // The call is anonymous by default, the sample domain allows it. Credentials are only used when
+    // provided with environment variables.
+    if (System.getenv("WLS_USER") != null) {
+      env.put(Context.SECURITY_PRINCIPAL, getenv("WLS_USER", "weblogic"));
+      env.put(Context.SECURITY_CREDENTIALS, getenv("WLS_PASSWORD", "Welcome12345"));
+    }
 
     Context ctx = new InitialContext(env);
     try {
