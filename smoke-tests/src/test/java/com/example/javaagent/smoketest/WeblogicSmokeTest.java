@@ -22,11 +22,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
+import io.opentelemetry.proto.trace.v1.Span;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
@@ -90,8 +96,7 @@ public class WeblogicSmokeTest extends SmokeTest {
 
   @Test
   void callRemoteEjbWithT3() {
-    first = startWeblogic("weblogic-first", "weblogic-first");
-    second = startWeblogic("weblogic-second", SECOND_HOST);
+    startInstances();
 
     // each JVM is identified by its start time
     String firstId = httpGet(first, "/app/jvm");
@@ -99,13 +104,109 @@ public class WeblogicSmokeTest extends SmokeTest {
     assertThat(firstId).isNotEmpty().isNotEqualTo(secondId);
 
     // the first instance calls the remote EJB deployed on the second instance
-    String response =
-        httpGet(first, "/app/call?url=t3://" + SECOND_HOST + ":" + PORT + "&message=hello");
+    String response = callSecondFromFirst("hello");
     assertThat(response)
         .describedAs("response must come from the second instance")
         .isEqualTo("echo from JVM started at " + secondId + ": hello");
+  }
 
-    // NOTE: the T3 protocol is not supported yet, thus there is no distributed trace to verify
+  @Test
+  @Disabled("T3 protocol is not supported yet, there is no distributed trace")
+  void distributedTraceWithT3() {
+    startInstances();
+
+    callSecondFromFirst("traced");
+
+    // the call to the first instance and the remote EJB call on the second instance must be part of
+    // the same trace
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .untilAsserted(
+            () -> {
+              List<ServiceSpan> spans = exportedSpans();
+
+              ServiceSpan httpCall =
+                  spans.stream()
+                      .filter(s -> s.service.equals("weblogic-first"))
+                      .filter(s -> s.span.getKind() == Span.SpanKind.SPAN_KIND_SERVER)
+                      .filter(s -> s.span.getName().equals("GET /app/call"))
+                      .findFirst()
+                      .orElseThrow(() -> new AssertionError("missing HTTP server span"));
+
+              List<ServiceSpan> trace =
+                  spans.stream()
+                      .filter(s -> s.span.getTraceId().equals(httpCall.span.getTraceId()))
+                      .collect(Collectors.toList());
+
+              // client span on the first instance, for the remote call
+              List<ServiceSpan> clientSpans =
+                  trace.stream()
+                      .filter(s -> s.service.equals("weblogic-first"))
+                      .filter(s -> s.span.getKind() == Span.SpanKind.SPAN_KIND_CLIENT)
+                      .collect(Collectors.toList());
+              assertThat(clientSpans)
+                  .describedAs("client span for the T3 call on the first instance")
+                  .isNotEmpty();
+
+              // server span on the second instance, child of the client span
+              assertThat(trace)
+                  .describedAs("server span for the T3 call on the second instance")
+                  .anyMatch(
+                      s ->
+                          s.service.equals("weblogic-second")
+                              && s.span.getKind() == Span.SpanKind.SPAN_KIND_SERVER
+                              && clientSpans.stream()
+                                  .anyMatch(
+                                      c -> c.span.getSpanId().equals(s.span.getParentSpanId())));
+            });
+  }
+
+  private static void startInstances() {
+    if (first == null) {
+      first = startWeblogic("weblogic-first", "weblogic-first");
+    }
+    if (second == null) {
+      second = startWeblogic("weblogic-second", SECOND_HOST);
+    }
+  }
+
+  private String callSecondFromFirst(String message) {
+    return httpGet(first, "/app/call?url=t3://" + SECOND_HOST + ":" + PORT + "&message=" + message);
+  }
+
+  private static class ServiceSpan {
+    private final String service;
+    private final Span span;
+
+    private ServiceSpan(String service, Span span) {
+      this.service = service;
+      this.span = span;
+    }
+  }
+
+  private List<ServiceSpan> exportedSpans() {
+    List<ServiceSpan> result = new ArrayList<>();
+    for (ExportTraceServiceRequest request : waitForTraces()) {
+      request
+          .getResourceSpansList()
+          .forEach(
+              resourceSpans -> {
+                String service =
+                    resourceSpans.getResource().getAttributesList().stream()
+                        .filter(kv -> kv.getKey().equals("service.name"))
+                        .map(kv -> kv.getValue().getStringValue())
+                        .findFirst()
+                        .orElse("");
+                resourceSpans
+                    .getScopeSpansList()
+                    .forEach(
+                        scopeSpans ->
+                            scopeSpans
+                                .getSpansList()
+                                .forEach(span -> result.add(new ServiceSpan(service, span))));
+              });
+    }
+    return result;
   }
 
   private static GenericContainer<?> startWeblogic(String serviceName, String hostAlias) {
