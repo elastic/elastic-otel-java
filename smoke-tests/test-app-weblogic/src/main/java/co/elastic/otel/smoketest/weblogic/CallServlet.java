@@ -23,20 +23,16 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Hashtable;
-import javax.naming.Context;
-import javax.naming.InitialContext;
 import javax.naming.NamingException;
 
 /**
- * Calls the remote EJB of another WebLogic instance over T3.
+ * HTTP endpoint calling the remote EJB of another WebLogic instance over T3, see {@link
+ * RemoteCaller}.
  *
- * <p>GET {@code /call?url=t3://host:7001&message=hello}
+ * <p>GET {@code /call?url=t3://host:7001&message=hello&count=3}, where the optional {@code count}
+ * is the number of consecutive calls, one result per line is returned.
  */
 public class CallServlet extends HttpServlet {
-
-  // loaded by name at runtime, the class is provided by WebLogic
-  private static final String WL_CONTEXT_FACTORY = "weblogic.jndi.WLInitialContextFactory";
 
   @Override
   protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -51,38 +47,25 @@ public class CallServlet extends HttpServlet {
       message = "hello";
     }
 
+    // number of consecutive calls to the remote EJB in the same request
+    int count = 1;
+    String countParam = req.getParameter("count");
+    if (countParam != null) {
+      try {
+        count = Integer.parseInt(countParam);
+      } catch (NumberFormatException e) {
+        resp.sendError(400, "invalid 'count' parameter: " + countParam);
+        return;
+      }
+    }
+
     try {
-      String result = callRemote(url, message);
+      String result = RemoteCaller.call(url, message, count);
       resp.setStatus(200);
       resp.setContentType("text/plain");
       resp.getWriter().write(result);
     } catch (NamingException | RuntimeException e) {
       throw new ServletException("remote call to " + url + " failed", e);
     }
-  }
-
-  private static String callRemote(String url, String message) throws NamingException {
-    Hashtable<String, String> env = new Hashtable<>();
-    env.put(Context.INITIAL_CONTEXT_FACTORY, WL_CONTEXT_FACTORY);
-    env.put(Context.PROVIDER_URL, url);
-    // The call is anonymous by default, the sample domain allows it. Credentials are only used when
-    // provided with environment variables.
-    if (System.getenv("WLS_USER") != null) {
-      env.put(Context.SECURITY_PRINCIPAL, getenv("WLS_USER", "weblogic"));
-      env.put(Context.SECURITY_CREDENTIALS, getenv("WLS_PASSWORD", "Welcome12345"));
-    }
-
-    Context ctx = new InitialContext(env);
-    try {
-      EchoRemote echo = (EchoRemote) ctx.lookup(EchoRemote.JNDI_NAME);
-      return echo.echo(message);
-    } finally {
-      ctx.close();
-    }
-  }
-
-  private static String getenv(String name, String defaultValue) {
-    String value = System.getenv(name);
-    return value != null ? value : defaultValue;
   }
 }

@@ -22,18 +22,25 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcAttributesG
 
 final class T3AttributesGetter implements RpcAttributesGetter<T3Request, Void> {
 
+  // There is no well-known value for T3 in the semantic conventions, custom values are allowed. It
+  // follows the naming of the existing ones ('java_rmi'), and it must not be 'java_rmi' as T3 is
+  // not
+  // the JRMP protocol used by the JDK.
   @Override
   public String getSystem(T3Request request) {
     return "weblogic_t3";
-  } // not sure about the naming here
+  }
 
+  // The fully-qualified name of the remote service, like the 'java_rmi' instrumentation does with
+  // the remote interface. For EJBs, it is the package and name of the bean.
   @Override
   public String getService(T3Request request) {
     return request.getService();
-  } // not sure if service is the right attribute for the class/method name here
+  }
 
+  // The name of the remote method, without the service, like the 'java_rmi' instrumentation.
   @Override
   public String getMethod(T3Request request) {
     return request.getMethod();
-  } // TODO: validate if it's the expected use-case here
+  }
 }

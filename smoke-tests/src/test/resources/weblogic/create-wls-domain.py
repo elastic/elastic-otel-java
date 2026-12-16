@@ -27,7 +27,11 @@ cmo.setPassword(password)
 # subject. When anonymous T3 is disabled (default), WebLogic applies its filter for unauthenticated
 # deserialization to the EJB stub returned by the remote server and rejects it.
 cd('/SecurityConfiguration/%s' % domain_name)
-set('RemoteAnonymousRmiT3Enabled', true)
+try:
+    set('RemoteAnonymousRmiT3Enabled', true)
+except Exception, e:
+    # attribute not available in older versions, which do not apply the filter
+    print('RemoteAnonymousRmiT3Enabled not set: %s' % e)
 
 setOption('OverwriteDomain', 'true')
 setOption('ServerStartMode', production_mode)

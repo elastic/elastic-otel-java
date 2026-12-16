@@ -18,11 +18,20 @@
  */
 package co.elastic.otel.weblogic.t3;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import weblogic.rmi.extensions.server.RuntimeMethodDescriptor;
 
 /** A remote call, used for both client and server side. */
 public final class T3Request {
+
+  // WebLogic generates the remote interface of an EJB:
+  // '<package>.<ejb-name>_<hash>_<interface>RIntf'
+  // It does not extend the business interface, which is not available from the descriptor, so the
+  // logical service is the EJB, identified by its package and name.
+  private static final Pattern GENERATED_EJB_INTERFACE =
+      Pattern.compile("^(.+?)_[0-9a-z]{6}_.+RIntf$");
 
   private final String service;
   private final String method;
@@ -42,11 +51,21 @@ public final class T3Request {
     if (descriptor == null || descriptor.getDeclaringClass() == null) {
       return null;
     }
-    String service = descriptor.getDeclaringClass().getName();
-    if (service.startsWith("weblogic.") || service.startsWith("javax.")) {
+    String declaringClass = descriptor.getDeclaringClass().getName();
+    if (declaringClass.startsWith("weblogic.") || declaringClass.startsWith("javax.")) {
       return null;
     }
-    return new T3Request(service, descriptor.getMethod().getName());
+    return new T3Request(logicalService(declaringClass), descriptor.getMethod().getName());
+  }
+
+  /**
+   * @param declaringClass declaring class of the remote method
+   * @return the logical name of the service, which does not contain the generated parts of the
+   *     class name that are not meaningful and would make the service name unstable
+   */
+  static String logicalService(String declaringClass) {
+    Matcher matcher = GENERATED_EJB_INTERFACE.matcher(declaringClass);
+    return matcher.matches() ? matcher.group(1) : declaringClass;
   }
 
   public String getService() {

@@ -27,12 +27,16 @@ import io.opentelemetry.proto.trace.v1.Span;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -48,45 +52,100 @@ import org.testcontainers.utility.MountableFile;
  */
 public class WeblogicSmokeTest extends SmokeTest {
 
-  // the test application uses the jakarta namespace, which requires WebLogic 15+
-  private static final String IMAGE =
-      "container-registry.oracle.com/middleware/weblogic:15.1.1.0-generic-jdk21-ol8";
+  private static final String REGISTRY = "container-registry.oracle.com/middleware/weblogic:";
+
+  /** Tested WebLogic version, the same as the ones covered by the upstream JMX metrics tests. */
+  private static final class Version {
+    private final String key;
+    private final String image;
+    // WebLogic 15+ uses the 'jakarta' namespace, older versions the 'javax' one
+    private final boolean jakarta;
+
+    private Version(String key, String tag, boolean jakarta) {
+      this.key = key;
+      this.image = REGISTRY + tag;
+      this.jakarta = jakarta;
+    }
+
+    private String firstService() {
+      return "weblogic-first-" + key;
+    }
+
+    private String secondService() {
+      return "weblogic-second-" + key;
+    }
+
+    @Override
+    public String toString() {
+      return image.substring(REGISTRY.length());
+    }
+  }
+
+  static Stream<Version> versions() {
+    return Stream.of(
+        new Version("12-2-1", "12.2.1.4", false),
+        new Version("14-1-1", "14.1.1.0-8-ol8", false),
+        new Version("14-1-2", "14.1.2.0-generic-jdk17-ol8", false),
+        new Version("15-1-1", "15.1.1.0-generic-jdk21-ol8", true),
+        new Version("26-1", "26.1.0.0-generic-jdk21-ol8", true));
+  }
 
   private static final int PORT = 7001;
 
-  private static final String SECOND_HOST = "weblogic-second";
+  // number of consecutive remote calls, in the same request, to verify the trace
+  private static final int CALLS = 3;
 
-  private static GenericContainer<?> first = null;
-  private static GenericContainer<?> second = null;
+  /** The pair of servers of a version, started on first use and shared by the tests. */
+  private static final class Instances {
+    private final GenericContainer<?> first;
+    private final GenericContainer<?> second;
+
+    private Instances(GenericContainer<?> first, GenericContainer<?> second) {
+      this.first = first;
+      this.second = second;
+    }
+  }
+
+  private static final Map<String, Instances> instances = new LinkedHashMap<>();
 
   private static Path testAppWar = null;
+  private static Path testAppJavaxWar = null;
 
   @BeforeAll
-  static void checkWeblogicImage() {
+  static void checkTestApps() {
+    testAppWar = warPath("io.opentelemetry.smoketest.agent.testAppWeblogicWar.path");
+    testAppJavaxWar = warPath("io.opentelemetry.smoketest.agent.testAppWeblogicJavaxWar.path");
+  }
+
+  private static Path warPath(String property) {
+    String envPath = System.getProperty(property);
+    assertThat(envPath).describedAs("missing WebLogic test war file: " + property).isNotNull();
+    Path path = Path.of(envPath);
+    assertThat(path).isRegularFile();
+    assertThat(path.getFileName().toString()).endsWith(".war");
+    return path;
+  }
+
+  private static void assumeImage(Version version) {
     // when explicitly enabled, the test must fail if the image is not available
     assumeTrue(
         Boolean.getBoolean("io.opentelemetry.smoketest.weblogic.enabled")
-            || isImageAvailableLocally(IMAGE),
+            || isImageAvailableLocally(version.image),
         "Skipping WebLogic smoke test because "
-            + IMAGE
+            + version.image
             + " is not pulled locally (pull it or pass"
             + " -Dio.opentelemetry.smoketest.weblogic.enabled=true)");
-
-    String envPath = System.getProperty("io.opentelemetry.smoketest.agent.testAppWeblogicWar.path");
-    assertThat(envPath).describedAs("missing WebLogic test war file").isNotNull();
-    testAppWar = Path.of(envPath);
-    assertThat(testAppWar).isRegularFile();
-    assertThat(testAppWar.getFileName().toString()).endsWith(".war");
   }
 
   @AfterAll
   static void stopWeblogic() {
-    if (first != null) {
-      first.close();
-    }
-    if (second != null) {
-      second.close();
-    }
+    instances
+        .values()
+        .forEach(i -> {
+          i.first.close();
+          i.second.close();
+        });
+    instances.clear();
   }
 
   private static boolean isImageAvailableLocally(String image) {
@@ -98,83 +157,119 @@ public class WeblogicSmokeTest extends SmokeTest {
     }
   }
 
-  @Test
-  void callRemoteEjbWithT3() {
-    startInstances();
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("versions")
+  void callRemoteEjbWithT3(Version version) {
+    Instances i = startInstances(version);
 
     // each JVM is identified by its start time
-    String firstId = httpGet(first, "/app/jvm");
-    String secondId = httpGet(second, "/app/jvm");
+    String firstId = httpGet(i.first, "/app/jvm");
+    String secondId = httpGet(i.second, "/app/jvm");
     assertThat(firstId).isNotEmpty().isNotEqualTo(secondId);
 
     // the first instance calls the remote EJB deployed on the second instance
-    String response = callSecondFromFirst("hello");
+    String response = callSecondFromFirst(version, i, "hello");
     assertThat(response)
         .describedAs("response must come from the second instance")
         .isEqualTo("echo from JVM started at " + secondId + ": hello");
   }
 
-  @Test
-  void distributedTraceWithT3() {
-    startInstances();
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("versions")
+  void distributedTraceWithT3(Version version) {
+    Instances i = startInstances(version);
 
-    callSecondFromFirst("traced");
+    // multiple calls in a row, in the same request
+    String response = callSecondFromFirst(version, i, "traced", CALLS);
+    assertThat(response.split("\n")).hasSize(CALLS).allMatch(line -> line.endsWith(": traced"));
 
-    // the call to the first instance and the remote EJB call on the second instance must be part of
-    // the same trace
+    // the call to the first instance and the remote EJB calls on the second instance must be part
+    // of the same trace
     await()
         .atMost(Duration.ofSeconds(30))
-        .untilAsserted(
-            () -> {
-              List<ServiceSpan> spans = exportedSpans();
+        .untilAsserted(() -> {
+          List<ServiceSpan> spans = exportedSpans();
 
-              ServiceSpan httpCall =
-                  spans.stream()
-                      .filter(s -> s.service.equals("weblogic-first"))
-                      .filter(s -> s.span.getKind() == Span.SpanKind.SPAN_KIND_SERVER)
-                      .filter(s -> s.span.getName().equals("GET /app/call"))
-                      .findFirst()
-                      .orElseThrow(() -> new AssertionError("missing HTTP server span"));
+          ServiceSpan httpCall =
+              spans.stream()
+                  .filter(s -> s.service.equals(version.firstService()))
+                  .filter(s -> s.span.getKind() == Span.SpanKind.SPAN_KIND_SERVER)
+                  .filter(s -> s.span.getName().equals("GET /app/call"))
+                  .findFirst()
+                  .orElseThrow(() -> new AssertionError("missing HTTP server span"));
 
-              List<ServiceSpan> trace =
-                  spans.stream()
-                      .filter(s -> s.span.getTraceId().equals(httpCall.span.getTraceId()))
-                      .collect(Collectors.toList());
+          List<ServiceSpan> trace =
+              spans.stream()
+                  .filter(s -> s.span.getTraceId().equals(httpCall.span.getTraceId()))
+                  .collect(Collectors.toList());
 
-              // client span on the first instance, for the remote call
-              List<ServiceSpan> clientSpans =
-                  trace.stream()
-                      .filter(s -> s.service.equals("weblogic-first"))
-                      .filter(s -> s.span.getKind() == Span.SpanKind.SPAN_KIND_CLIENT)
-                      .collect(Collectors.toList());
-              assertThat(clientSpans)
-                  .describedAs("client span for the T3 call on the first instance")
-                  .isNotEmpty();
+          // one client span on the first instance for each remote call, children of the HTTP
+          // request
+          List<ServiceSpan> clientSpans =
+              trace.stream()
+                  .filter(s -> s.service.equals(version.firstService()))
+                  .filter(s -> s.span.getKind() == Span.SpanKind.SPAN_KIND_CLIENT)
+                  .collect(Collectors.toList());
+          assertThat(clientSpans)
+              .describedAs("client spans for the T3 calls on the first instance")
+              .hasSize(CALLS)
+              .allMatch(s -> s.span.getParentSpanId().equals(httpCall.span.getSpanId()));
+          clientSpans.forEach(s -> assertRpcSpan(s.span));
 
-              // server span on the second instance, child of the client span
-              assertThat(trace)
-                  .describedAs("server span for the T3 call on the second instance")
-                  .anyMatch(
-                      s ->
-                          s.service.equals("weblogic-second")
-                              && s.span.getKind() == Span.SpanKind.SPAN_KIND_SERVER
-                              && clientSpans.stream()
-                                  .anyMatch(
-                                      c -> c.span.getSpanId().equals(s.span.getParentSpanId())));
-            });
+          // one server span on the second instance for each client span, as its child
+          List<ServiceSpan> serverSpans =
+              trace.stream()
+                  .filter(s -> s.service.equals(version.secondService()))
+                  .filter(s -> s.span.getKind() == Span.SpanKind.SPAN_KIND_SERVER)
+                  .collect(Collectors.toList());
+          assertThat(serverSpans)
+              .describedAs("server spans for the T3 calls on the second instance")
+              .hasSize(CALLS);
+          assertThat(
+                  serverSpans.stream()
+                      .map(s -> s.span.getParentSpanId())
+                      .collect(Collectors.toSet()))
+              .describedAs("each server span is the child of a distinct client span")
+              .isEqualTo(
+                  clientSpans.stream().map(s -> s.span.getSpanId()).collect(Collectors.toSet()));
+          serverSpans.forEach(s -> assertRpcSpan(s.span));
+        });
   }
 
-  private static void startInstances() {
-    if (first == null) {
-      first = startWeblogic("weblogic-first", "weblogic-first");
-    }
-    if (second == null) {
-      second = startWeblogic("weblogic-second", SECOND_HOST);
-    }
+  private static void assertRpcSpan(Span span) {
+    // the generated parts of the remote interface name must not be in the service name
+    assertThat(span.getName()).isEqualTo("co.elastic.otel.smoketest.weblogic.EchoBean/echo");
+    assertThat(getAttributes(span.getAttributesList()))
+        .containsEntry("rpc.system", attributeValue("weblogic_t3"))
+        .containsEntry("rpc.service", attributeValue("co.elastic.otel.smoketest.weblogic.EchoBean"))
+        .containsEntry("rpc.method", attributeValue("echo"));
   }
 
-  private String callSecondFromFirst(String message) {
-    return httpGet(first, "/app/call?url=t3://" + SECOND_HOST + ":" + PORT + "&message=" + message);
+  private static Instances startInstances(Version version) {
+    assumeImage(version);
+    return instances.computeIfAbsent(
+        version.key,
+        k ->
+            new Instances(
+                startWeblogic(version, version.firstService()),
+                startWeblogic(version, version.secondService())));
+  }
+
+  private String callSecondFromFirst(Version version, Instances i, String message) {
+    return callSecondFromFirst(version, i, message, 1);
+  }
+
+  private String callSecondFromFirst(Version version, Instances i, String message, int count) {
+    return httpGet(
+        i.first,
+        "/app/call?url=t3://"
+            + version.secondService()
+            + ":"
+            + PORT
+            + "&message="
+            + message
+            + "&count="
+            + count);
   }
 
   private static class ServiceSpan {
@@ -192,52 +287,50 @@ public class WeblogicSmokeTest extends SmokeTest {
     for (ExportTraceServiceRequest request : waitForTraces()) {
       request
           .getResourceSpansList()
-          .forEach(
-              resourceSpans -> {
-                String service =
-                    resourceSpans.getResource().getAttributesList().stream()
-                        .filter(kv -> kv.getKey().equals("service.name"))
-                        .map(kv -> kv.getValue().getStringValue())
-                        .findFirst()
-                        .orElse("");
-                resourceSpans
-                    .getScopeSpansList()
-                    .forEach(
-                        scopeSpans ->
-                            scopeSpans
-                                .getSpansList()
-                                .forEach(span -> result.add(new ServiceSpan(service, span))));
-              });
+          .forEach(resourceSpans -> {
+            String service =
+                resourceSpans.getResource().getAttributesList().stream()
+                    .filter(kv -> kv.getKey().equals("service.name"))
+                    .map(kv -> kv.getValue().getStringValue())
+                    .findFirst()
+                    .orElse("");
+            resourceSpans
+                .getScopeSpansList()
+                .forEach(scopeSpans ->
+                    scopeSpans
+                        .getSpansList()
+                        .forEach(span -> result.add(new ServiceSpan(service, span))));
+          });
     }
     return result;
   }
 
-  private static GenericContainer<?> startWeblogic(String serviceName, String hostAlias) {
-    return testTarget(IMAGE)
+  private static GenericContainer<?> startWeblogic(Version version, String serviceName) {
+    return testTarget(version.image)
         .withBaseEnvironmentVariables(true)
-        .customize(
-            container ->
-                container
-                    .withNetworkAliases(hostAlias)
-                    .withEnv("OTEL_SERVICE_NAME", serviceName)
-                    .withEnv("PRODUCTION_MODE", "dev")
-                    .withEnv("ADMINISTRATION_PORT_ENABLED", "false")
-                    .withExposedPorts(PORT)
-                    .withCopyFileToContainer(
-                        MountableFile.forClasspathResource("weblogic/domain.properties"),
-                        "/u01/oracle/properties/domain.properties")
-                    .withCopyFileToContainer(
-                        MountableFile.forClasspathResource("weblogic/create-wls-domain.py"),
-                        "/u01/oracle/create-wls-domain.py")
-                    .withCopyFileToContainer(
-                        MountableFile.forClasspathResource("weblogic/start-wls-test.sh", 0755),
-                        "/u01/oracle/start-wls-test.sh")
-                    .withCopyFileToContainer(
-                        MountableFile.forHostPath(testAppWar), "/u01/oracle/app.war")
-                    .withCommand("/u01/oracle/start-wls-test.sh")
-                    .waitingFor(
-                        Wait.forLogMessage(".*The server started in RUNNING mode.*", 1)
-                            .withStartupTimeout(Duration.ofMinutes(4))))
+        .customize(container ->
+            container
+                .withNetworkAliases(serviceName)
+                .withEnv("OTEL_SERVICE_NAME", serviceName)
+                .withEnv("PRODUCTION_MODE", "dev")
+                .withEnv("ADMINISTRATION_PORT_ENABLED", "false")
+                .withExposedPorts(PORT)
+                .withCopyFileToContainer(
+                    MountableFile.forClasspathResource("weblogic/domain.properties"),
+                    "/u01/oracle/properties/domain.properties")
+                .withCopyFileToContainer(
+                    MountableFile.forClasspathResource("weblogic/create-wls-domain.py"),
+                    "/u01/oracle/create-wls-domain.py")
+                .withCopyFileToContainer(
+                    MountableFile.forClasspathResource("weblogic/start-wls-test.sh", 0755),
+                    "/u01/oracle/start-wls-test.sh")
+                .withCopyFileToContainer(
+                    MountableFile.forHostPath(version.jakarta ? testAppWar : testAppJavaxWar),
+                    "/u01/oracle/app.war")
+                .withCommand("/u01/oracle/start-wls-test.sh")
+                .waitingFor(
+                    Wait.forLogMessage(".*The server started in RUNNING mode.*", 1)
+                        .withStartupTimeout(Duration.ofMinutes(4))))
         .start();
   }
 
@@ -245,15 +338,14 @@ public class WeblogicSmokeTest extends SmokeTest {
     AtomicReference<String> body = new AtomicReference<>();
     await()
         .atMost(Duration.ofSeconds(30))
-        .untilAsserted(
-            () ->
-                doRequest(
-                    getUrl(target, path, PORT),
-                    response -> {
-                      assertThat(response.code()).isEqualTo(200);
-                      assertThat(response.body()).isNotNull();
-                      body.set(response.body().string());
-                    }));
+        .untilAsserted(() ->
+            doRequest(
+                getUrl(target, path, PORT),
+                response -> {
+                  assertThat(response.code()).isEqualTo(200);
+                  assertThat(response.body()).isNotNull();
+                  body.set(response.body().string());
+                }));
     return body.get();
   }
 }
