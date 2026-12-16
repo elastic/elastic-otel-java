@@ -124,25 +124,23 @@ public class InstrumentedChatCompletionService
                   request.seed().ifPresent(val -> attributes.put(GEN_AI_OPENAI_REQUEST_SEED, val));
                   request
                       .stop()
-                      .ifPresent(
-                          stop -> {
-                            if (stop.isString()) {
-                              attributes.put(
-                                  GEN_AI_REQUEST_STOP_SEQUENCES,
-                                  Collections.singletonList(stop.asString()));
-                            } else if (stop.isStrings()) {
-                              attributes.put(GEN_AI_REQUEST_STOP_SEQUENCES, stop.asStrings());
-                            }
-                          });
+                      .ifPresent(stop -> {
+                        if (stop.isString()) {
+                          attributes.put(
+                              GEN_AI_REQUEST_STOP_SEQUENCES,
+                              Collections.singletonList(stop.asString()));
+                        } else if (stop.isStrings()) {
+                          attributes.put(GEN_AI_REQUEST_STOP_SEQUENCES, stop.asStrings());
+                        }
+                      });
                   request
                       .responseFormat()
-                      .ifPresent(
-                          val -> {
-                            String typeString = extractType(val);
-                            if (typeString != null) {
-                              attributes.put(GEN_AI_OPENAI_REQUEST_RESPONSE_FORMAT, typeString);
-                            }
-                          });
+                      .ifPresent(val -> {
+                        String typeString = extractType(val);
+                        if (typeString != null) {
+                          attributes.put(GEN_AI_OPENAI_REQUEST_RESPONSE_FORMAT, typeString);
+                        }
+                      });
                 }
 
                 @Override

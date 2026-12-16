@@ -74,24 +74,23 @@ public class DeclarativeConfigSmokeTest extends TestAppSmokeTest {
     // need to do some post-processing to switch from http to grpc by default
     List<String> modifiedConfig =
         Files.readAllLines(configFile).stream()
-            .map(
-                line -> {
-                  if (line.contains("otlp_http")) {
-                    // replace http exporter to grpc
-                    return line.replace("otlp_http", "otlp_grpc");
-                  } else if (line.contains("endpoint:")) {
-                    // for grpc the endpoint should not have a path like with HTTP
-                    int index = line.indexOf("endpoint:");
-                    return line.substring(0, index + 10) + "${OTEL_EXPORTER_OTLP_ENDPOINT}";
-                  } else {
-                    return line;
-                  }
-                })
+            .map(line -> {
+              if (line.contains("otlp_http")) {
+                // replace http exporter to grpc
+                return line.replace("otlp_http", "otlp_grpc");
+              } else if (line.contains("endpoint:")) {
+                // for grpc the endpoint should not have a path like with HTTP
+                int index = line.indexOf("endpoint:");
+                return line.substring(0, index + 10) + "${OTEL_EXPORTER_OTLP_ENDPOINT}";
+              } else {
+                return line;
+              }
+            })
             .collect(Collectors.toList());
     Files.write(configFile, modifiedConfig);
 
     startTestApp(
-        (container) ->
+        container ->
             container
                 .withCopyFileToContainer(MountableFile.forHostPath(configFile), "/config.yaml")
                 .withEnv("OTEL_CONFIG_FILE", "/config.yaml")

@@ -89,14 +89,13 @@ public class ChatCompletionEventsHelper {
                   content -> putIfNotEmpty(bodyBuilder, "content", contentToString(content)));
           assistantMsg
               .toolCalls()
-              .ifPresent(
-                  toolCalls -> {
-                    List<Value<?>> toolCallsJson =
-                        toolCalls.stream()
-                            .map(ChatCompletionEventsHelper::buildToolCallEventObject)
-                            .collect(Collectors.toList());
-                    bodyBuilder.put("tool_calls", Value.of(toolCallsJson));
-                  });
+              .ifPresent(toolCalls -> {
+                List<Value<?>> toolCallsJson =
+                    toolCalls.stream()
+                        .map(ChatCompletionEventsHelper::buildToolCallEventObject)
+                        .collect(Collectors.toList());
+                bodyBuilder.put("tool_calls", Value.of(toolCallsJson));
+              });
         }
       } else if (msg.isTool()) {
         ChatCompletionToolMessageParam toolMsg = msg.asTool();
@@ -134,16 +133,15 @@ public class ChatCompletionEventsHelper {
       return content.asText();
     } else if (content.isArrayOfContentParts()) {
       return content.asArrayOfContentParts().stream()
-          .map(
-              part -> {
-                if (part.isText()) {
-                  return part.asText().text();
-                }
-                if (part.isRefusal()) {
-                  return part.asRefusal().refusal();
-                }
-                return null;
-              })
+          .map(part -> {
+            if (part.isText()) {
+              return part.asText().text();
+            }
+            if (part.isRefusal()) {
+              return part.asRefusal().refusal();
+            }
+            return null;
+          })
           .filter(Objects::nonNull)
           .collect(Collectors.joining());
     } else {
@@ -202,15 +200,14 @@ public class ChatCompletionEventsHelper {
         choiceMsg.content().ifPresent(content -> message.put("content", Value.of(content)));
         choiceMsg
             .toolCalls()
-            .ifPresent(
-                toolCalls -> {
-                  message.put(
-                      "tool_calls",
-                      Value.of(
-                          toolCalls.stream()
-                              .map(ChatCompletionEventsHelper::buildToolCallEventObject)
-                              .collect(Collectors.toList())));
-                });
+            .ifPresent(toolCalls -> {
+              message.put(
+                  "tool_calls",
+                  Value.of(
+                      toolCalls.stream()
+                          .map(ChatCompletionEventsHelper::buildToolCallEventObject)
+                          .collect(Collectors.toList())));
+            });
       }
       emitCompletionLogEvent(
           choice.index(), choice.finishReason().toString(), Value.of(message), settings, null);

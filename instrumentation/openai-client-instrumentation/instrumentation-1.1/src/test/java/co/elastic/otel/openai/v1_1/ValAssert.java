@@ -132,18 +132,17 @@ public interface ValAssert extends Consumer<Value<?>>, BiConsumer<String, Value<
       assertThat(anyValue.getType())
           .describedAs(descriptionForPath(parentPath, "to be a map"))
           .isEqualTo(ValueType.KEY_VALUE_LIST);
-      expectedElements.forEach(
-          (key, valueAssert) -> {
-            Optional<KeyValue> first =
-                ((List<KeyValue>) anyValue.getValue())
-                    .stream().filter(kv -> kv.getKey().equals(key)).findFirst();
+      expectedElements.forEach((key, valueAssert) -> {
+        Optional<KeyValue> first =
+            ((List<KeyValue>) anyValue.getValue())
+                .stream().filter(kv -> kv.getKey().equals(key)).findFirst();
 
-            String path = pathPrefix + key;
-            assertThat(first)
-                .describedAs(descriptionForPath(path, "to exist / be non-null"))
-                .isPresent();
-            valueAssert.accept(path, first.get().getValue());
-          });
+        String path = pathPrefix + key;
+        assertThat(first)
+            .describedAs(descriptionForPath(path, "to exist / be non-null"))
+            .isPresent();
+        valueAssert.accept(path, first.get().getValue());
+      });
     }
   }
 

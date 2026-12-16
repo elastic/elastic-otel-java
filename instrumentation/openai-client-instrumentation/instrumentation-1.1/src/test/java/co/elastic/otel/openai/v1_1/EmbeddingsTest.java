@@ -66,24 +66,20 @@ class EmbeddingsTest {
 
     assertThat(response.data()).hasSize(1);
 
-    testing.waitAndAssertTracesWithoutScopeVersionVerification(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("embeddings " + MODEL)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatusSatisfying(status -> status.hasCode(StatusCode.UNSET))
-                        .hasAttributesSatisfying(
-                            equalTo(GEN_AI_SYSTEM, "openai"),
-                            equalTo(GEN_AI_OPERATION_NAME, "embeddings"),
-                            equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                            equalTo(GEN_AI_RESPONSE_MODEL, "text-embedding-3-small"),
-                            equalTo(
-                                GEN_AI_REQUEST_ENCODING_FORMATS,
-                                Collections.singletonList("base64")),
-                            equalTo(GEN_AI_USAGE_INPUT_TOKENS, 4),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            equalTo(SERVER_PORT, (long) openai.getPort()))));
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("embeddings " + MODEL)
+                .hasKind(SpanKind.CLIENT)
+                .hasStatusSatisfying(status -> status.hasCode(StatusCode.UNSET))
+                .hasAttributesSatisfying(
+                    equalTo(GEN_AI_SYSTEM, "openai"),
+                    equalTo(GEN_AI_OPERATION_NAME, "embeddings"),
+                    equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                    equalTo(GEN_AI_RESPONSE_MODEL, "text-embedding-3-small"),
+                    equalTo(GEN_AI_REQUEST_ENCODING_FORMATS, Collections.singletonList("base64")),
+                    equalTo(GEN_AI_USAGE_INPUT_TOKENS, 4),
+                    equalTo(SERVER_ADDRESS, "localhost"),
+                    equalTo(SERVER_PORT, (long) openai.getPort()))));
   }
 
   @Test
@@ -100,21 +96,17 @@ class EmbeddingsTest {
     assertThatThrownBy(() -> openai.client.embeddings().create(request))
         .isInstanceOf(NotFoundException.class);
 
-    testing.waitAndAssertTracesWithoutScopeVersionVerification(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("embeddings not-a-model")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))
-                        .hasAttributesSatisfying(
-                            equalTo(GEN_AI_SYSTEM, "openai"),
-                            equalTo(GEN_AI_OPERATION_NAME, "embeddings"),
-                            equalTo(GEN_AI_REQUEST_MODEL, "not-a-model"),
-                            equalTo(
-                                GEN_AI_REQUEST_ENCODING_FORMATS,
-                                Collections.singletonList("base64")),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            equalTo(SERVER_PORT, (long) openai.getPort()))));
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("embeddings not-a-model")
+                .hasKind(SpanKind.CLIENT)
+                .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))
+                .hasAttributesSatisfying(
+                    equalTo(GEN_AI_SYSTEM, "openai"),
+                    equalTo(GEN_AI_OPERATION_NAME, "embeddings"),
+                    equalTo(GEN_AI_REQUEST_MODEL, "not-a-model"),
+                    equalTo(GEN_AI_REQUEST_ENCODING_FORMATS, Collections.singletonList("base64")),
+                    equalTo(SERVER_ADDRESS, "localhost"),
+                    equalTo(SERVER_PORT, (long) openai.getPort()))));
   }
 }

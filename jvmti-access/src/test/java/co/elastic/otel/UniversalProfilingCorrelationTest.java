@@ -101,11 +101,10 @@ public class UniversalProfilingCorrelationTest {
       await()
           .atMost(Duration.ofSeconds(10))
           .pollInterval(Duration.ofMillis(1))
-          .untilAsserted(
-              () -> {
-                System.gc();
-                assertThat(weakGcMe.get()).isNull();
-              });
+          .untilAsserted(() -> {
+            System.gc();
+            assertThat(weakGcMe.get()).isNull();
+          });
 
       assertThat(weakBuf.get()).isNotNull();
       UniversalProfilingCorrelation.setProcessStorage(null);
@@ -113,11 +112,10 @@ public class UniversalProfilingCorrelationTest {
       await()
           .atMost(Duration.ofSeconds(10))
           .pollInterval(Duration.ofMillis(1))
-          .untilAsserted(
-              () -> {
-                System.gc();
-                assertThat(weakBuf.get()).isNull();
-              });
+          .untilAsserted(() -> {
+            System.gc();
+            assertThat(weakBuf.get()).isNull();
+          });
     }
 
     @Test
@@ -133,45 +131,40 @@ public class UniversalProfilingCorrelationTest {
       for (int i = 0; i < numThreads; i++) {
         int id = i;
         futures.add(
-            executor.submit(
-                () -> {
-                  // Ensure we don't allocate anything if specified to not allocate
-                  ByteBuffer buffer =
-                      UniversalProfilingCorrelation.getCurrentThreadStorage(false, 100);
-                  assertThat(buffer).isNull();
-                  assertThat(JvmtiAccessImpl.createThreadProfilingCorrelationBufferAlias(100))
-                      .isNull();
+            executor.submit(() -> {
+              // Ensure we don't allocate anything if specified to not allocate
+              ByteBuffer buffer = UniversalProfilingCorrelation.getCurrentThreadStorage(false, 100);
+              assertThat(buffer).isNull();
+              assertThat(JvmtiAccessImpl.createThreadProfilingCorrelationBufferAlias(100)).isNull();
 
-                  buffer = UniversalProfilingCorrelation.getCurrentThreadStorage(true, 100);
-                  assertThat(buffer).isNotNull();
-                  assertThat(JvmtiAccessImpl.createThreadProfilingCorrelationBufferAlias(100))
-                      .isNotNull();
+              buffer = UniversalProfilingCorrelation.getCurrentThreadStorage(true, 100);
+              assertThat(buffer).isNotNull();
+              assertThat(JvmtiAccessImpl.createThreadProfilingCorrelationBufferAlias(100))
+                  .isNotNull();
 
-                  // subsequent calls should return the same instance
-                  assertThat(UniversalProfilingCorrelation.getCurrentThreadStorage(true, 100))
-                      .isSameAs(buffer);
+              // subsequent calls should return the same instance
+              assertThat(UniversalProfilingCorrelation.getCurrentThreadStorage(true, 100))
+                  .isSameAs(buffer);
 
-                  buffer.putInt(0, id);
+              buffer.putInt(0, id);
 
-                  try {
-                    threadsBarrier.await();
-                  } catch (Exception e) {
-                    throw new RuntimeException(e);
-                  }
+              try {
+                threadsBarrier.await();
+              } catch (Exception e) {
+                throw new RuntimeException(e);
+              }
 
-                  ByteBuffer alias =
-                      JvmtiAccessImpl.createThreadProfilingCorrelationBufferAlias(100);
-                  alias.order(ByteOrder.nativeOrder());
+              ByteBuffer alias = JvmtiAccessImpl.createThreadProfilingCorrelationBufferAlias(100);
+              alias.order(ByteOrder.nativeOrder());
 
-                  int readId = alias.getInt(0);
-                  assertThat(readId).isSameAs(id);
+              int readId = alias.getInt(0);
+              assertThat(readId).isSameAs(id);
 
-                  UniversalProfilingCorrelation.removeCurrentThreadStorage();
-                  assertThat(UniversalProfilingCorrelation.getCurrentThreadStorage(false, 100))
-                      .isNull();
-                  assertThat(JvmtiAccessImpl.createThreadProfilingCorrelationBufferAlias(100))
-                      .isNull();
-                }));
+              UniversalProfilingCorrelation.removeCurrentThreadStorage();
+              assertThat(UniversalProfilingCorrelation.getCurrentThreadStorage(false, 100))
+                  .isNull();
+              assertThat(JvmtiAccessImpl.createThreadProfilingCorrelationBufferAlias(100)).isNull();
+            }));
       }
       for (Future<?> future : futures) {
         // Rethrows any assertion errors occurring on the threads
@@ -223,38 +216,34 @@ public class UniversalProfilingCorrelationTest {
         CountDownLatch latch = new CountDownLatch(1);
         threadLatches.add(latch);
         threadResults.add(
-            exec.submit(
-                () -> {
-                  virtualThreads.add(Thread.currentThread());
-                  ByteBuffer buffer =
-                      UniversalProfilingCorrelation.getCurrentThreadStorage(true, 4);
-                  buffer.order(ByteOrder.nativeOrder());
-                  assertThat(buffer).isNotNull();
-                  buffer.putInt(threadId);
+            exec.submit(() -> {
+              virtualThreads.add(Thread.currentThread());
+              ByteBuffer buffer = UniversalProfilingCorrelation.getCurrentThreadStorage(true, 4);
+              buffer.order(ByteOrder.nativeOrder());
+              assertThat(buffer).isNotNull();
+              buffer.putInt(threadId);
 
-                  try {
-                    // The waiting on the latch will cause this virtual thread to be unmounted
-                    latch.await();
-                  } catch (InterruptedException e) {
-                    throw new RuntimeException(e);
-                  }
+              try {
+                // The waiting on the latch will cause this virtual thread to be unmounted
+                latch.await();
+              } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+              }
 
-                  // Read back the current buffer after being re-mounted and check if it is correct
-                  buffer = JvmtiAccessImpl.createThreadProfilingCorrelationBufferAlias(4);
-                  buffer.order(ByteOrder.nativeOrder());
+              // Read back the current buffer after being re-mounted and check if it is correct
+              buffer = JvmtiAccessImpl.createThreadProfilingCorrelationBufferAlias(4);
+              buffer.order(ByteOrder.nativeOrder());
 
-                  assertThat(buffer.getInt()).isEqualTo(threadId);
-                }));
+              assertThat(buffer.getInt()).isEqualTo(threadId);
+            }));
       }
 
       // Wait until all threads have reached their latch
       await()
           .atMost(Duration.ofSeconds(10))
-          .until(
-              () ->
-                  virtualThreads.size() == threadLatches.size()
-                      && virtualThreads.stream()
-                          .allMatch(t -> t.getState() == Thread.State.WAITING));
+          .until(() ->
+              virtualThreads.size() == threadLatches.size()
+                  && virtualThreads.stream().allMatch(t -> t.getState() == Thread.State.WAITING));
 
       // resume all threads
       for (CountDownLatch latch : threadLatches) {
@@ -278,11 +267,10 @@ public class UniversalProfilingCorrelationTest {
       threadResults.clear();
       await()
           .atMost(Duration.ofSeconds(10))
-          .until(
-              () -> {
-                System.gc();
-                return threadsWeak.stream().allMatch(weakRef -> weakRef.get() == null);
-              });
+          .until(() -> {
+            System.gc();
+            return threadsWeak.stream().allMatch(weakRef -> weakRef.get() == null);
+          });
     }
   }
 

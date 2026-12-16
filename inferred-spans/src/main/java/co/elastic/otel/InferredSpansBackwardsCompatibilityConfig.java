@@ -67,33 +67,31 @@ public class InferredSpansBackwardsCompatibilityConfig
 
   @Override
   public void customize(AutoConfigurationCustomizer config) {
-    config.addPropertiesCustomizer(
-        props -> {
-          Map<String, String> overrides = new HashMap<>();
-          for (String oldKey : CONFIG_MAPPING.keySet()) {
-            String value = props.getString(oldKey);
-            if (value != null) {
-              String newKey = CONFIG_MAPPING.get(oldKey);
-              if (props.getString(newKey) == null) { // new value has not been configured
-                log.log(
-                    Level.WARNING,
-                    "The configuration property {0} is deprecated, use {1} instead",
-                    new Object[] {oldKey, newKey});
-                overrides.put(newKey, value);
-              }
-            }
+    config.addPropertiesCustomizer(props -> {
+      Map<String, String> overrides = new HashMap<>();
+      for (String oldKey : CONFIG_MAPPING.keySet()) {
+        String value = props.getString(oldKey);
+        if (value != null) {
+          String newKey = CONFIG_MAPPING.get(oldKey);
+          if (props.getString(newKey) == null) { // new value has not been configured
+            log.log(
+                Level.WARNING,
+                "The configuration property {0} is deprecated, use {1} instead",
+                new Object[] {oldKey, newKey});
+            overrides.put(newKey, value);
           }
+        }
+      }
 
-          String userDefinedHandler =
-              props.getString("otel.inferred.spans.parent.override.handler");
-          if (userDefinedHandler == null || userDefinedHandler.isEmpty()) {
-            overrides.put(
-                "otel.inferred.spans.parent.override.handler",
-                BackwardsCompatibilitySpanLinkHandler.class.getName());
-          }
+      String userDefinedHandler = props.getString("otel.inferred.spans.parent.override.handler");
+      if (userDefinedHandler == null || userDefinedHandler.isEmpty()) {
+        overrides.put(
+            "otel.inferred.spans.parent.override.handler",
+            BackwardsCompatibilitySpanLinkHandler.class.getName());
+      }
 
-          return overrides;
-        });
+      return overrides;
+    });
   }
 
   public static class BackwardsCompatibilitySpanLinkHandler
