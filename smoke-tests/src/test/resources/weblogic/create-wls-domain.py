@@ -22,6 +22,13 @@ cd(('/Security/%s/User/weblogic') % domain_name)
 cmo.setName(username)
 cmo.setPassword(password)
 
+# Allow anonymous T3 (remote RMI) requests to make testing easier, this is not suitable for
+# production use. The test app calls a remote EJB from a servlet thread, which has no authenticated
+# subject. When anonymous T3 is disabled (default), WebLogic applies its filter for unauthenticated
+# deserialization to the EJB stub returned by the remote server and rejects it.
+cd('/SecurityConfiguration/%s' % domain_name)
+set('RemoteAnonymousRmiT3Enabled', true)
+
 setOption('OverwriteDomain', 'true')
 setOption('ServerStartMode', production_mode)
 

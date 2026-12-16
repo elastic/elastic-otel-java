@@ -8,6 +8,12 @@ val warOnly: Configuration by configurations.creating {
   isCanBeConsumed = false
 }
 
+val weblogicWarOnly: Configuration by configurations.creating {
+  isTransitive = false
+  isCanBeResolved = true
+  isCanBeConsumed = false
+}
+
 tasks {
   compileTestJava {
     options.release.set(17)
@@ -32,10 +38,16 @@ tasks {
     val warFile = provider { warOnly.files.first { it.name.endsWith(".war") } }
     inputs.files(warOnly).withPropertyName("testAppWar")
 
+    // depends on the packaged WebLogic test app war file
+    dependsOn(":smoke-tests:test-app-weblogic:assemble")
+    val weblogicWarFile = provider { weblogicWarOnly.files.first { it.name.endsWith(".war") } }
+    inputs.files(weblogicWarOnly).withPropertyName("testAppWeblogicWar")
+
     doFirst {
       jvmArgs(
         "-Dio.opentelemetry.smoketest.agent.shadowJar.path=${agentJarPath.get()}",
         "-Dio.opentelemetry.smoketest.agent.testAppWar.path=${warFile.get()}",
+        "-Dio.opentelemetry.smoketest.agent.testAppWeblogicWar.path=${weblogicWarFile.get()}",
       )
     }
   }
@@ -60,6 +72,12 @@ dependencies {
   testImplementation(catalog.mockserver.client)
 
   warOnly(project("test-app-war")) {
+    attributes {
+      attribute(Attribute.of("elastic.packaging", String::class.java), "war")
+    }
+  }
+
+  weblogicWarOnly(project("test-app-weblogic")) {
     attributes {
       attribute(Attribute.of("elastic.packaging", String::class.java), "war")
     }

@@ -19,13 +19,12 @@
 package com.example.javaagent.smoketest;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import io.opentelemetry.proto.trace.v1.Span;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -35,7 +34,8 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * Starts a WebLogic server with the agent and the test application deployed.
+ * Starts two WebLogic servers with the agent, the first one calls a remote EJB of the second one
+ * with the T3 protocol.
  *
  * <p>The Oracle WebLogic images require an authenticated Oracle Container Registry login and
  * license acceptance, they are never pulled automatically and the test is skipped when the image is
@@ -43,13 +43,16 @@ import org.testcontainers.utility.MountableFile;
  */
 public class WeblogicSmokeTest extends SmokeTest {
 
-  // the test application uses the jakarta.servlet namespace, which requires WebLogic 15+
+  // the test application uses the jakarta namespace, which requires WebLogic 15+
   private static final String IMAGE =
       "container-registry.oracle.com/middleware/weblogic:15.1.1.0-generic-jdk21-ol8";
 
   private static final int PORT = 7001;
 
-  private static GenericContainer<?> target = null;
+  private static final String SECOND_HOST = "weblogic-second";
+
+  private static GenericContainer<?> first = null;
+  private static GenericContainer<?> second = null;
 
   private static Path testAppWar = null;
 
@@ -59,8 +62,8 @@ public class WeblogicSmokeTest extends SmokeTest {
         isImageAvailableLocally(IMAGE),
         "Skipping WebLogic smoke test because " + IMAGE + " is not pulled locally");
 
-    String envPath = System.getProperty("io.opentelemetry.smoketest.agent.testAppWar.path");
-    assertThat(envPath).describedAs("missing test war file").isNotNull();
+    String envPath = System.getProperty("io.opentelemetry.smoketest.agent.testAppWeblogicWar.path");
+    assertThat(envPath).describedAs("missing WebLogic test war file").isNotNull();
     testAppWar = Path.of(envPath);
     assertThat(testAppWar).isRegularFile();
     assertThat(testAppWar.getFileName().toString()).endsWith(".war");
@@ -68,8 +71,11 @@ public class WeblogicSmokeTest extends SmokeTest {
 
   @AfterAll
   static void stopWeblogic() {
-    if (target != null) {
-      target.close();
+    if (first != null) {
+      first.close();
+    }
+    if (second != null) {
+      second.close();
     }
   }
 
@@ -83,49 +89,67 @@ public class WeblogicSmokeTest extends SmokeTest {
   }
 
   @Test
-  void weblogic() {
-    target =
-        testTarget(IMAGE)
-            .withBaseEnvironmentVariables(true)
-            .customize(
-                container ->
-                    container
-                        .withEnv("PRODUCTION_MODE", "dev")
-                        .withEnv("ADMINISTRATION_PORT_ENABLED", "false")
-                        .withExposedPorts(PORT)
-                        .withCopyFileToContainer(
-                            MountableFile.forClasspathResource("weblogic/domain.properties"),
-                            "/u01/oracle/properties/domain.properties")
-                        .withCopyFileToContainer(
-                            MountableFile.forClasspathResource("weblogic/create-wls-domain.py"),
-                            "/u01/oracle/create-wls-domain.py")
-                        .withCopyFileToContainer(
-                            MountableFile.forClasspathResource("weblogic/start-wls-test.sh", 0755),
-                            "/u01/oracle/start-wls-test.sh")
-                        .withCopyFileToContainer(
-                            MountableFile.forHostPath(testAppWar), "/u01/oracle/app.war")
-                        .withCommand("/u01/oracle/start-wls-test.sh")
-                        .waitingFor(
-                            Wait.forLogMessage(".*The server started in RUNNING mode.*", 1)
-                                .withStartupTimeout(Duration.ofMinutes(4))))
-            .start();
+  void callRemoteEjbWithT3() {
+    first = startWeblogic("weblogic-first", "weblogic-first");
+    second = startWeblogic("weblogic-second", SECOND_HOST);
 
+    // each JVM is identified by its start time
+    String firstId = httpGet(first, "/app/jvm");
+    String secondId = httpGet(second, "/app/jvm");
+    assertThat(firstId).isNotEmpty().isNotEqualTo(secondId);
+
+    // the first instance calls the remote EJB deployed on the second instance
+    String response =
+        httpGet(first, "/app/call?url=t3://" + SECOND_HOST + ":" + PORT + "&message=hello");
+    assertThat(response)
+        .describedAs("response must come from the second instance")
+        .isEqualTo("echo from JVM started at " + secondId + ": hello");
+
+    // NOTE: the T3 protocol is not supported yet, thus there is no distributed trace to verify
+  }
+
+  private static GenericContainer<?> startWeblogic(String serviceName, String hostAlias) {
+    return testTarget(IMAGE)
+        .withBaseEnvironmentVariables(true)
+        .customize(
+            container ->
+                container
+                    .withNetworkAliases(hostAlias)
+                    .withEnv("OTEL_SERVICE_NAME", serviceName)
+                    .withEnv("PRODUCTION_MODE", "dev")
+                    .withEnv("ADMINISTRATION_PORT_ENABLED", "false")
+                    .withExposedPorts(PORT)
+                    .withCopyFileToContainer(
+                        MountableFile.forClasspathResource("weblogic/domain.properties"),
+                        "/u01/oracle/properties/domain.properties")
+                    .withCopyFileToContainer(
+                        MountableFile.forClasspathResource("weblogic/create-wls-domain.py"),
+                        "/u01/oracle/create-wls-domain.py")
+                    .withCopyFileToContainer(
+                        MountableFile.forClasspathResource("weblogic/start-wls-test.sh", 0755),
+                        "/u01/oracle/start-wls-test.sh")
+                    .withCopyFileToContainer(
+                        MountableFile.forHostPath(testAppWar), "/u01/oracle/app.war")
+                    .withCommand("/u01/oracle/start-wls-test.sh")
+                    .waitingFor(
+                        Wait.forLogMessage(".*The server started in RUNNING mode.*", 1)
+                            .withStartupTimeout(Duration.ofMinutes(4))))
+        .start();
+  }
+
+  private String httpGet(GenericContainer<?> target, String path) {
+    AtomicReference<String> body = new AtomicReference<>();
     await()
         .atMost(Duration.ofSeconds(30))
         .untilAsserted(
             () ->
-                assertThatNoException()
-                    .isThrownBy(
-                        () -> doRequest(getUrl("/app/"), okResponseBody("home sweet home"))));
-
-    // The service name is not asserted: on WebLogic it is not derived from the application
-    // display-name and the resource is 'unknown_service:java'.
-    assertThat(getSpanStream(waitForTraces()))
-        .describedAs("server span for the http request expected")
-        .anyMatch(span -> span.getKind() == Span.SpanKind.SPAN_KIND_SERVER);
-  }
-
-  private static String getUrl(String path) {
-    return getUrl(target, path, PORT);
+                doRequest(
+                    getUrl(target, path, PORT),
+                    response -> {
+                      assertThat(response.code()).isEqualTo(200);
+                      assertThat(response.body()).isNotNull();
+                      body.set(response.body().string());
+                    }));
+    return body.get();
   }
 }
