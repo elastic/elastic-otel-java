@@ -201,7 +201,7 @@ public class WeblogicSmokeTest extends SmokeTest {
           List<ServiceSpan> trace =
               spans.stream()
                   .filter(s -> s.span.getTraceId().equals(httpCall.span.getTraceId()))
-                  .collect(Collectors.toList());
+                  .toList();
 
           // one client span on the first instance for each remote call, children of the HTTP
           // request
@@ -209,7 +209,7 @@ public class WeblogicSmokeTest extends SmokeTest {
               trace.stream()
                   .filter(s -> s.service.equals(version.firstService()))
                   .filter(s -> s.span.getKind() == Span.SpanKind.SPAN_KIND_CLIENT)
-                  .collect(Collectors.toList());
+                  .toList();
           assertThat(clientSpans)
               .describedAs("client spans for the T3 calls on the first instance")
               .hasSize(CALLS)
@@ -221,7 +221,7 @@ public class WeblogicSmokeTest extends SmokeTest {
               trace.stream()
                   .filter(s -> s.service.equals(version.secondService()))
                   .filter(s -> s.span.getKind() == Span.SpanKind.SPAN_KIND_SERVER)
-                  .collect(Collectors.toList());
+                  .toList();
           assertThat(serverSpans)
               .describedAs("server spans for the T3 calls on the second instance")
               .hasSize(CALLS);
