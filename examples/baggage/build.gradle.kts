@@ -13,7 +13,7 @@ repositories {
 }
 
 val edotVersion = "1.14.0"
-val otelApiVersion = "1.69.0"
+val otelApiVersion = "1.69.1"
 
 dependencies {
   implementation("co.elastic.otel:elastic-otel-runtime-attach:${edotVersion}")
