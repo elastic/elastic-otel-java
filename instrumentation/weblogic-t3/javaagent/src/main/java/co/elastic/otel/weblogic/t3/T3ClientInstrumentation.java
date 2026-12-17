@@ -84,18 +84,13 @@ public class T3ClientInstrumentation implements TypeInstrumentation {
         if (callDepth.getAndIncrement() > 0) {
           return new AdviceScope(callDepth);
         }
-        try { // why should we have a try/catch here ?
-          Context parentContext = Context.current();
-          T3Request request = T3Request.create(descriptor);
-          if (request == null || !T3Singletons.client().shouldStart(parentContext, request)) {
-            return new AdviceScope(callDepth);
-          }
-          return new AdviceScope(
-              callDepth, request, T3Singletons.client().start(parentContext, request));
-        } catch (Throwable t) {
-          callDepth.decrementAndGet();
-          throw t;
+        Context parentContext = Context.current();
+        T3Request request = T3Request.create(descriptor);
+        if (request == null || !T3Singletons.client().shouldStart(parentContext, request)) {
+          return new AdviceScope(callDepth);
         }
+        return new AdviceScope(
+            callDepth, request, T3Singletons.client().start(parentContext, request));
       }
 
       public void end(@Nullable Throwable throwable) {

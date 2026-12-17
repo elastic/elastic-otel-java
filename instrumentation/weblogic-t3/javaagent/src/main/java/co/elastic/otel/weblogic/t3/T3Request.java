@@ -18,6 +18,7 @@
  */
 package co.elastic.otel.weblogic.t3;
 
+import java.lang.reflect.Method;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.annotation.Nullable;
@@ -55,7 +56,11 @@ public final class T3Request {
     if (declaringClass.startsWith("weblogic.") || declaringClass.startsWith("javax.")) {
       return null;
     }
-    return new T3Request(logicalService(declaringClass), descriptor.getMethod().getName());
+    Method method = descriptor.getMethod();
+    if (method == null) {
+      return null;
+    }
+    return new T3Request(logicalService(declaringClass), method.getName());
   }
 
   /**

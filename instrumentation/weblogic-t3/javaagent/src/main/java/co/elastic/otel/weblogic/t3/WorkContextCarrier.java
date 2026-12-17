@@ -46,7 +46,7 @@ public final class WorkContextCarrier {
     private final List<String> keys = new ArrayList<>();
   }
 
-  public static WorkContextMap currentMap() {
+  private static WorkContextMap currentMap() {
     return WorkContextHelper.getWorkContextHelper().getWorkContextMap();
   }
 
