@@ -3,7 +3,8 @@ plugins {
 }
 
 val instrumentations = listOf<String>(
-  ":instrumentation:openai-client-instrumentation:instrumentation-1.1"
+  ":instrumentation:openai-client-instrumentation:instrumentation-1.1",
+  ":instrumentation:tomcat-lifecycle-7.0"
 )
 
 dependencies {
