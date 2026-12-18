@@ -81,13 +81,26 @@ public class WeblogicSmokeTest extends SmokeTest {
     }
   }
 
-  static Stream<Version> versions() {
+  private static Stream<Version> allVersions() {
     return Stream.of(
         new Version("12-2-1", "12.2.1.4", false),
         new Version("14-1-1", "14.1.1.0-8-ol8", false),
         new Version("14-1-2", "14.1.2.0-generic-jdk17-ol8", false),
         new Version("15-1-1", "15.1.1.0-generic-jdk21-ol8", true),
         new Version("26-1", "26.1.0.0-generic-jdk21-ol8", true));
+  }
+
+  private static boolean isEnabled() {
+    return Boolean.getBoolean("io.opentelemetry.smoketest.weblogic.enabled");
+  }
+
+  /**
+   * Versions to test: all of them when explicitly enabled, which fails if an image is missing,
+   * otherwise only the ones with an image available locally. Skipped versions are not part of the
+   * invocations, so they don't go through the per-test setup of {@link SmokeTest}, which is slow.
+   */
+  static Stream<Version> versions() {
+    return allVersions().filter(v -> isEnabled() || isImageAvailableLocally(v.image));
   }
 
   private static final int PORT = 7001;
@@ -113,6 +126,12 @@ public class WeblogicSmokeTest extends SmokeTest {
 
   @BeforeAll
   static void checkTestApps() {
+    // skip the whole class, before any per-test setup, when there is nothing to test
+    assumeTrue(
+        isEnabled() || allVersions().anyMatch(v -> isImageAvailableLocally(v.image)),
+        "Skipping WebLogic smoke tests because no WebLogic image is pulled locally (pull one or"
+            + " pass -Dio.opentelemetry.smoketest.weblogic.enabled=true)");
+
     testAppWar = warPath("io.opentelemetry.smoketest.agent.testAppWeblogicWar.path");
     testAppJavaxWar = warPath("io.opentelemetry.smoketest.agent.testAppWeblogicJavaxWar.path");
   }
@@ -124,17 +143,6 @@ public class WeblogicSmokeTest extends SmokeTest {
     assertThat(path).isRegularFile();
     assertThat(path.getFileName().toString()).endsWith(".war");
     return path;
-  }
-
-  private static void assumeImage(Version version) {
-    // when explicitly enabled, the test must fail if the image is not available
-    assumeTrue(
-        Boolean.getBoolean("io.opentelemetry.smoketest.weblogic.enabled")
-            || isImageAvailableLocally(version.image),
-        "Skipping WebLogic smoke test because "
-            + version.image
-            + " is not pulled locally (pull it or pass"
-            + " -Dio.opentelemetry.smoketest.weblogic.enabled=true)");
   }
 
   @AfterAll
@@ -246,7 +254,6 @@ public class WeblogicSmokeTest extends SmokeTest {
   }
 
   private static Instances startInstances(Version version) {
-    assumeImage(version);
     return instances.computeIfAbsent(
         version.key,
         k ->
@@ -311,6 +318,8 @@ public class WeblogicSmokeTest extends SmokeTest {
         .customize(container ->
             container
                 .withNetworkAliases(serviceName)
+                // the licensed images are never pulled, a missing image is a failure
+                .withImagePullPolicy(image -> false)
                 .withEnv("OTEL_SERVICE_NAME", serviceName)
                 .withEnv("PRODUCTION_MODE", "dev")
                 .withEnv("ADMINISTRATION_PORT_ENABLED", "false")

@@ -69,13 +69,23 @@ run_jmx_tests() {
   )
 }
 
+# Runs a function in a subshell and records its failure. The function must not be on the left of
+# '||' or in an 'if' condition, which would disable 'set -e' in its body and let a failed setup step
+# go unnoticed: it is started in the background, only 'wait' is tested.
+run_part() {
+  local name="$1"
+  shift
+  "$@" &
+  wait $! || failed+=("${name}")
+}
+
 if ${run_smoke}; then
   echo "=== WebLogic smoke tests"
-  (run_smoke_tests) || failed+=("smoke tests")
+  run_part "smoke tests" run_smoke_tests
 fi
 if ${run_jmx}; then
   echo "=== upstream WebLogic JMX metrics tests"
-  (run_jmx_tests) || failed+=("JMX metrics tests")
+  run_part "JMX metrics tests" run_jmx_tests
 fi
 
 if [ ${#failed[@]} -gt 0 ]; then
