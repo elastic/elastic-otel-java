@@ -47,7 +47,7 @@ public class T3ClientInstrumentation implements TypeInstrumentation {
   public void transform(TypeTransformer transformer) {
     // invoke(Remote, RuntimeMethodDescriptor, Object[], Method)
     // the work context is transferred when the request is created, which happens while this method
-    // is executing, before the arguments are marshalled and the request is sent
+    // is executing, before the arguments are serialized and the request is sent
     transformer.applyAdviceToMethod(
         named("invoke").and(takesArguments(4)), getClass().getName() + "$InvokeAdvice");
   }
@@ -62,35 +62,52 @@ public class T3ClientInstrumentation implements TypeInstrumentation {
       @Nullable private final Scope scope;
       @Nullable private final WorkContextCarrier.Injected injected;
 
-      private AdviceScope(CallDepth callDepth) {
-        this.callDepth = callDepth;
-        this.request = null;
-        this.context = null;
-        this.scope = null;
-        this.injected = null;
-      }
-
-      private AdviceScope(CallDepth callDepth, T3Request request, Context context) {
+      private AdviceScope(
+          CallDepth callDepth,
+          @Nullable T3Request request,
+          @Nullable Context context,
+          @Nullable Scope scope,
+          @Nullable WorkContextCarrier.Injected injected) {
         this.callDepth = callDepth;
         this.request = request;
         this.context = context;
-        this.scope = context.makeCurrent();
-        this.injected = WorkContextCarrier.inject(context);
+        this.scope = scope;
+        this.injected = injected;
       }
 
       public static AdviceScope start(RuntimeMethodDescriptor descriptor) {
-        // one of the implementations may delegate to the other one
         CallDepth callDepth = CallDepth.forClass(T3Request.class);
         if (callDepth.getAndIncrement() > 0) {
-          return new AdviceScope(callDepth);
+          return new AdviceScope(callDepth, null, null, null, null);
         }
-        Context parentContext = Context.current();
-        T3Request request = T3Request.create(descriptor);
-        if (request == null || !T3Singletons.client().shouldStart(parentContext, request)) {
-          return new AdviceScope(callDepth);
+
+        T3Request request = null;
+        Context context = null;
+        Scope scope = null;
+        try {
+          Context parentContext = Context.current();
+          request = T3Request.create(descriptor);
+          if (request == null || !T3Singletons.client().shouldStart(parentContext, request)) {
+            return new AdviceScope(callDepth, null, null, null, null);
+          }
+          context = T3Singletons.client().start(parentContext, request);
+          scope = context.makeCurrent();
+          WorkContextCarrier.Injected injected = WorkContextCarrier.inject(context);
+          return new AdviceScope(callDepth, request, context, scope, injected);
+        } catch (Throwable t) {
+          // Any failure in this method is suppressed by the advice, which then has no scope for the
+          // exit advice to end. What was already done must be undone here, otherwise the context
+          // stays current on the thread, the span is never ended and the call depth stays above zero,
+          // which would suppress all the following calls of the thread.
+          callDepth.decrementAndGet();
+          if (scope != null) {
+            scope.close();
+          }
+          if (context != null) {
+            T3Singletons.client().end(context, request, null, t);
+          }
+          throw t;
         }
-        return new AdviceScope(
-            callDepth, request, T3Singletons.client().start(parentContext, request));
       }
 
       public void end(@Nullable Throwable throwable) {
