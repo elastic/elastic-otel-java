@@ -27,6 +27,8 @@ public interface WorkContextMap {
 
   WorkContext get(String key);
 
+  int getPropagationMode(String key);
+
   WorkContext remove(String key) throws NoWorkContextException, PropertyReadOnlyException;
 
   Iterator<?> keys();

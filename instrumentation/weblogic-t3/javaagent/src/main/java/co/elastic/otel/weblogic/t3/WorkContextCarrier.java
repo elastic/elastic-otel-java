@@ -19,10 +19,13 @@
 package co.elastic.otel.weblogic.t3;
 
 import io.opentelemetry.context.propagation.TextMapGetter;
+import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.context.propagation.TextMapSetter;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import javax.annotation.Nullable;
 import weblogic.workarea.PrimitiveContextFactory;
 import weblogic.workarea.PrimitiveWorkContext;
@@ -41,9 +44,21 @@ public final class WorkContextCarrier {
 
   private WorkContextCarrier() {}
 
-  /** Entries added to the work context of the current thread by {@link #inject}. */
+  /** State to undo {@link #inject}: the entries that it added and the entries it had to replace. */
   public static final class Injected {
     private final List<String> keys = new ArrayList<>();
+    // entries with the name of a propagated field that were already in the work context
+    private final Map<String, Previous> previous = new LinkedHashMap<>();
+  }
+
+  private static final class Previous {
+    private final WorkContext context;
+    private final int propagationMode;
+
+    private Previous(WorkContext context, int propagationMode) {
+      this.context = context;
+      this.propagationMode = propagationMode;
+    }
   }
 
   private static WorkContextMap currentMap() {
@@ -64,9 +79,29 @@ public final class WorkContextCarrier {
   /** Adds the trace context to the work context of the current thread, to send it to the server. */
   public static Injected inject(io.opentelemetry.context.Context context) {
     Injected injected = new Injected();
-    io.opentelemetry.api.GlobalOpenTelemetry.getPropagators()
-        .getTextMapPropagator()
-        .inject(context, injected, SETTER);
+    TextMapPropagator propagator =
+        io.opentelemetry.api.GlobalOpenTelemetry.getPropagators().getTextMapPropagator();
+
+    // A field that is absent from the current context, for example baggage that has been cleared,
+    // is not written by the propagator. An entry received from the caller or set earlier would then
+    // be forwarded as if it was part of the current context, hence the entries for all the fields
+    // are set aside for the duration of the call.
+    WorkContextMap map = currentMap();
+    for (String field : propagator.fields()) {
+      String key = PREFIX + field;
+      try {
+        WorkContext existing = map.get(key);
+        if (existing != null) {
+          int mode = map.getPropagationMode(key);
+          map.remove(key);
+          injected.previous.put(key, new Previous(existing, mode));
+        }
+      } catch (Exception e) {
+        // ignored, the propagation is best-effort
+      }
+    }
+
+    propagator.inject(context, injected, SETTER);
     return injected;
   }
 
@@ -79,6 +114,14 @@ public final class WorkContextCarrier {
     for (String key : injected.keys) {
       try {
         map.remove(PREFIX + key);
+      } catch (Exception e) {
+        // ignored
+      }
+    }
+    // restore what was there before the call
+    for (Map.Entry<String, Previous> entry : injected.previous.entrySet()) {
+      try {
+        map.put(entry.getKey(), entry.getValue().context, entry.getValue().propagationMode);
       } catch (Exception e) {
         // ignored
       }
