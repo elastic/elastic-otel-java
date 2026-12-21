@@ -57,65 +57,53 @@ public class InferredSpansTest {
     await()
         .atMost(Duration.ofSeconds(30))
         .ignoreExceptions()
-        .until(
-            () -> {
-              rootSpan();
-              try {
-                await()
-                    .atMost(Duration.ofSeconds(5))
-                    .untilAsserted(
-                        () -> {
-                          List<SpanData> spans = testing.spans();
-                          assertThat(spans).hasSizeGreaterThanOrEqualTo(3);
+        .until(() -> {
+          rootSpan();
+          try {
+            await()
+                .atMost(Duration.ofSeconds(5))
+                .untilAsserted(() -> {
+                  List<SpanData> spans = testing.spans();
+                  assertThat(spans).hasSizeGreaterThanOrEqualTo(3);
 
-                          assertThat(spans)
-                              .anySatisfy(
-                                  span -> assertThat(span).hasName("InferredSpansTest.rootSpan"))
-                              .anySatisfy(
-                                  span -> assertThat(span).hasName("InferredSpansTest.childSpan"));
+                  assertThat(spans)
+                      .anySatisfy(span -> assertThat(span).hasName("InferredSpansTest.rootSpan"))
+                      .anySatisfy(span -> assertThat(span).hasName("InferredSpansTest.childSpan"));
 
-                          SpanData parent =
-                              spans.stream()
-                                  .filter(
-                                      span -> span.getName().equals("InferredSpansTest.rootSpan"))
-                                  .findFirst()
-                                  .get();
+                  SpanData parent =
+                      spans.stream()
+                          .filter(span -> span.getName().equals("InferredSpansTest.rootSpan"))
+                          .findFirst()
+                          .get();
 
-                          SpanData child =
-                              spans.stream()
-                                  .filter(
-                                      span -> span.getName().equals("InferredSpansTest.childSpan"))
-                                  .findFirst()
-                                  .get();
+                  SpanData child =
+                      spans.stream()
+                          .filter(span -> span.getName().equals("InferredSpansTest.childSpan"))
+                          .findFirst()
+                          .get();
 
-                          assertThat(spans)
-                              .anySatisfy(
-                                  span ->
-                                      assertThat(span)
-                                          .hasInstrumentationScopeInfo(inferredSpansScope)
-                                          .hasName("InferredSpansTest#rootSpan")
-                                          .hasParent(parent)
-                                          .hasLinksSatisfying(
-                                              links ->
-                                                  assertThat(links)
-                                                      .hasSize(1)
-                                                      .anySatisfy(
-                                                          link -> {
-                                                            assertThat(
-                                                                    link.getSpanContext()
-                                                                        .getSpanId())
-                                                                .isEqualTo(child.getSpanId());
-                                                            assertThat(link.getAttributes())
-                                                                .containsEntry("is_child", true)
-                                                                .containsEntry(
-                                                                    "elastic.is_child", true);
-                                                          })));
-                        });
-                return true;
-              } finally {
-                testing.clearData();
-              }
-            });
+                  assertThat(spans)
+                      .anySatisfy(span ->
+                          assertThat(span)
+                              .hasInstrumentationScopeInfo(inferredSpansScope)
+                              .hasName("InferredSpansTest#rootSpan")
+                              .hasParent(parent)
+                              .hasLinksSatisfying(links ->
+                                  assertThat(links)
+                                      .hasSize(1)
+                                      .anySatisfy(link -> {
+                                        assertThat(link.getSpanContext().getSpanId())
+                                            .isEqualTo(child.getSpanId());
+                                        assertThat(link.getAttributes())
+                                            .containsEntry("is_child", true)
+                                            .containsEntry("elastic.is_child", true);
+                                      })));
+                });
+            return true;
+          } finally {
+            testing.clearData();
+          }
+        });
   }
 
   @WithSpan

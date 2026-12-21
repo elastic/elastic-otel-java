@@ -127,10 +127,9 @@ class CentralConfigTest {
     map.put("elastic.otel.opamp.endpoint", "http://localhost:4320/v1/opamp");
     map.put("elastic.otel.opamp.certificate", "dummy-ca-path.pem");
 
-    assertThatThrownBy(
-            () ->
-                CentralConfig.init(
-                    SdkTracerProvider.builder(), DefaultConfigProperties.createFromMap(map)))
+    assertThatThrownBy(() ->
+            CentralConfig.init(
+                SdkTracerProvider.builder(), DefaultConfigProperties.createFromMap(map)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("https endpoints");
   }

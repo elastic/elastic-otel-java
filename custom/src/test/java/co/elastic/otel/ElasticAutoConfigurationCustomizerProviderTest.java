@@ -67,12 +67,11 @@ class ElasticAutoConfigurationCustomizerProviderTest {
         propertiesCustomizer(DefaultConfigProperties.createFromMap(userConfig));
     String value = config.get("otel.java.disabled.resource.providers");
     assertThat(value)
-        .satisfies(
-            v ->
-                assertThat(v.split(","))
-                    .containsExactly(
-                        "io.opentelemetry.javaagent.tooling.resources.DistroResourceProvider",
-                        "my.disabled.provider.Provider"));
+        .satisfies(v ->
+            assertThat(v.split(","))
+                .containsExactly(
+                    "io.opentelemetry.javaagent.tooling.resources.DistroResourceProvider",
+                    "my.disabled.provider.Provider"));
   }
 
   @Test

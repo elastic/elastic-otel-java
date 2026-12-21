@@ -78,22 +78,21 @@ public class ChainingSpanProcessorAutoConfigurationTest {
 
     AutoConfigA.delegate =
         (props, registerer) ->
-            registerer.register(
-                next -> {
-                  chainingProcessor.set(
-                      new AbstractSimpleChainingSpanProcessor(next) {
-                        @Override
-                        protected boolean requiresEnd() {
-                          return false;
-                        }
+            registerer.register(next -> {
+              chainingProcessor.set(
+                  new AbstractSimpleChainingSpanProcessor(next) {
+                    @Override
+                    protected boolean requiresEnd() {
+                      return false;
+                    }
 
-                        @Override
-                        protected boolean requiresStart() {
-                          return false;
-                        }
-                      });
-                  return chainingProcessor.get();
-                });
+                    @Override
+                    protected boolean requiresStart() {
+                      return false;
+                    }
+                  });
+              return chainingProcessor.get();
+            });
 
     try (AutoConfigTestProperties props =
         new AutoConfigTestProperties().put("otel.traces.exporter", "logging,otlp")) {
@@ -145,11 +144,10 @@ public class ChainingSpanProcessorAutoConfigurationTest {
                     @Override
                     protected void doOnStart(Context context, ReadWriteSpan readWriteSpan) {
                       int cnt = startCountA.incrementAndGet();
-                      assertionCollector.collect(
-                          () -> {
-                            assertThat(startCountB.get()).isEqualTo(cnt - 1);
-                            assertThat(startCountC.get()).isEqualTo(cnt - 1);
-                          });
+                      assertionCollector.collect(() -> {
+                        assertThat(startCountB.get()).isEqualTo(cnt - 1);
+                        assertThat(startCountC.get()).isEqualTo(cnt - 1);
+                      });
                     }
 
                     @Override
@@ -160,12 +158,11 @@ public class ChainingSpanProcessorAutoConfigurationTest {
                     @Override
                     protected ReadableSpan doOnEnd(ReadableSpan readableSpan) {
                       int cnt = endCountA.incrementAndGet();
-                      assertionCollector.collect(
-                          () -> {
-                            assertThat(endCountB.get()).isEqualTo(cnt - 1);
-                            assertThat(endCountC.get()).isEqualTo(cnt - 1);
-                            assertThat(AutoConfiguredDataCapture.getSpans()).hasSize(cnt - 1);
-                          });
+                      assertionCollector.collect(() -> {
+                        assertThat(endCountB.get()).isEqualTo(cnt - 1);
+                        assertThat(endCountC.get()).isEqualTo(cnt - 1);
+                        assertThat(AutoConfiguredDataCapture.getSpans()).hasSize(cnt - 1);
+                      });
                       return readableSpan;
                     }
 
@@ -182,11 +179,10 @@ public class ChainingSpanProcessorAutoConfigurationTest {
                     @Override
                     protected void doOnStart(Context context, ReadWriteSpan readWriteSpan) {
                       int cnt = startCountC.incrementAndGet();
-                      assertionCollector.collect(
-                          () -> {
-                            assertThat(startCountA.get()).isEqualTo(cnt);
-                            assertThat(startCountB.get()).isEqualTo(cnt);
-                          });
+                      assertionCollector.collect(() -> {
+                        assertThat(startCountA.get()).isEqualTo(cnt);
+                        assertThat(startCountB.get()).isEqualTo(cnt);
+                      });
                     }
 
                     @Override
@@ -197,12 +193,11 @@ public class ChainingSpanProcessorAutoConfigurationTest {
                     @Override
                     protected ReadableSpan doOnEnd(ReadableSpan readableSpan) {
                       int cnt = endCountC.incrementAndGet();
-                      assertionCollector.collect(
-                          () -> {
-                            assertThat(endCountA.get()).isEqualTo(cnt);
-                            assertThat(endCountB.get()).isEqualTo(cnt);
-                            assertThat(AutoConfiguredDataCapture.getSpans()).hasSize(cnt - 1);
-                          });
+                      assertionCollector.collect(() -> {
+                        assertThat(endCountA.get()).isEqualTo(cnt);
+                        assertThat(endCountB.get()).isEqualTo(cnt);
+                        assertThat(AutoConfiguredDataCapture.getSpans()).hasSize(cnt - 1);
+                      });
                       return readableSpan;
                     }
 
@@ -222,11 +217,10 @@ public class ChainingSpanProcessorAutoConfigurationTest {
                     @Override
                     protected void doOnStart(Context context, ReadWriteSpan readWriteSpan) {
                       int cnt = startCountB.incrementAndGet();
-                      assertionCollector.collect(
-                          () -> {
-                            assertThat(startCountA.get()).isEqualTo(cnt);
-                            assertThat(startCountC.get()).isEqualTo(cnt - 1);
-                          });
+                      assertionCollector.collect(() -> {
+                        assertThat(startCountA.get()).isEqualTo(cnt);
+                        assertThat(startCountC.get()).isEqualTo(cnt - 1);
+                      });
                     }
 
                     @Override
@@ -237,12 +231,11 @@ public class ChainingSpanProcessorAutoConfigurationTest {
                     @Override
                     protected ReadableSpan doOnEnd(ReadableSpan readableSpan) {
                       int cnt = endCountB.incrementAndGet();
-                      assertionCollector.collect(
-                          () -> {
-                            assertThat(endCountA.get()).isEqualTo(cnt);
-                            assertThat(endCountC.get()).isEqualTo(cnt - 1);
-                            assertThat(AutoConfiguredDataCapture.getSpans()).hasSize(cnt - 1);
-                          });
+                      assertionCollector.collect(() -> {
+                        assertThat(endCountA.get()).isEqualTo(cnt);
+                        assertThat(endCountC.get()).isEqualTo(cnt - 1);
+                        assertThat(AutoConfiguredDataCapture.getSpans()).hasSize(cnt - 1);
+                      });
                       return readableSpan;
                     }
 

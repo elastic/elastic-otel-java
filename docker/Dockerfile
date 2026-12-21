@@ -1,4 +1,4 @@
-FROM docker.elastic.co/wolfi/chainguard-base:latest@sha256:b11f2799636c6d3ffbbd99e19ff9d2515821a07fbb9fe1eb60aaaba9f9c8c69b
+FROM docker.elastic.co/wolfi/chainguard-base:latest@sha256:fe722cfe2b20d0170f8a35f77c5b7ffedaaf32e0246f9d4ea74160f3d948549f
 ARG JAR_FILE
 ARG EXTENSION_JAR_FILE
 COPY --chown=65532:65532 ${JAR_FILE} /javaagent.jar

@@ -33,17 +33,15 @@ class DynamicInstrumentationSmokeTest extends TestAppSmokeTest {
 
   @BeforeAll
   public static void start() {
-    startTestApp(
-        (container) -> {
-          container.addEnv(
-              "OTEL_INSTRUMENTATION_METHODS_INCLUDE",
-              "co.elastic.otel.test.DynamicInstrumentationController[flipMethods,flipAll]");
-          container.addEnv(
-              "ELASTIC_OTEL_JAVA_EXPERIMENTAL_DISABLE_INSTRUMENTATIONS_CHECKER", "true");
-          container.addEnv(
-              "ELASTIC_OTEL_JAVA_EXPERIMENTAL_DISABLE_INSTRUMENTATIONS_CHECKER_INTERVAL_MS", "300");
-          container.addEnv("OTEL_JAVAAGENT_DEBUG", "true");
-        });
+    startTestApp(container -> {
+      container.addEnv(
+          "OTEL_INSTRUMENTATION_METHODS_INCLUDE",
+          "co.elastic.otel.test.DynamicInstrumentationController[flipMethods,flipAll]");
+      container.addEnv("ELASTIC_OTEL_JAVA_EXPERIMENTAL_DISABLE_INSTRUMENTATIONS_CHECKER", "true");
+      container.addEnv(
+          "ELASTIC_OTEL_JAVA_EXPERIMENTAL_DISABLE_INSTRUMENTATIONS_CHECKER_INTERVAL_MS", "300");
+      container.addEnv("OTEL_JAVAAGENT_DEBUG", "true");
+    });
   }
 
   @AfterAll
@@ -101,10 +99,8 @@ class DynamicInstrumentationSmokeTest extends TestAppSmokeTest {
     traces = waitForTraces();
     spans =
         getSpans(traces)
-            .dropWhile(
-                span ->
-                    span.getTraceId().equals(firstTraceID)
-                        || span.getTraceId().equals(secondTraceID))
+            .dropWhile(span ->
+                span.getTraceId().equals(firstTraceID) || span.getTraceId().equals(secondTraceID))
             .toList();
     assertThat(spans)
         .hasSize(2)

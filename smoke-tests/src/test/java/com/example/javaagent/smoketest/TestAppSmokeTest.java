@@ -40,11 +40,10 @@ public class TestAppSmokeTest extends SmokeTest {
         testTarget(TEST_APP_IMAGE)
             .withBaseEnvironmentVariables(defaultEnv)
             .customize(
-                customizeContainer.andThen(
-                    container ->
-                        container
-                            .withExposedPorts(PORT)
-                            .waitingFor(Wait.forHttp("/health").forPort(PORT))))
+                customizeContainer.andThen(container ->
+                    container
+                        .withExposedPorts(PORT)
+                        .waitingFor(Wait.forHttp("/health").forPort(PORT))))
             .start();
   }
 

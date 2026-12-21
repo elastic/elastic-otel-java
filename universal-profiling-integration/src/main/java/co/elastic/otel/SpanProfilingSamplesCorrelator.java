@@ -144,16 +144,15 @@ public class SpanProfilingSamplesCorrelator {
 
   public synchronized void flushPendingBufferedSpans() {
     try {
-      delayedSpansPoller.poll(
-          bufferedSpan -> {
-            long elapsed = nanoClock.getAsLong() - bufferedSpan.endNanoTimestamp;
-            if (elapsed >= spanBufferDurationNanos || shuttingDown) {
-              correlateAndSendSpan(bufferedSpan.span);
-              bufferedSpan.clear();
-              return true;
-            }
-            return false; // span is not yet ready to be sent
-          });
+      delayedSpansPoller.poll(bufferedSpan -> {
+        long elapsed = nanoClock.getAsLong() - bufferedSpan.endNanoTimestamp;
+        if (elapsed >= spanBufferDurationNanos || shuttingDown) {
+          correlateAndSendSpan(bufferedSpan.span);
+          bufferedSpan.clear();
+          return true;
+        }
+        return false; // span is not yet ready to be sent
+      });
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }

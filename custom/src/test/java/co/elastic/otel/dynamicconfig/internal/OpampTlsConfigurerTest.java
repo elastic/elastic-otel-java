@@ -36,20 +36,18 @@ class OpampTlsConfigurerTest {
   @Test
   void configure_noTlsValuesIsNoop() {
     OkHttpClient.Builder builder = new OkHttpClient().newBuilder();
-    assertThatCode(
-            () ->
-                OpampTlsConfigurer.configure(
-                    builder, "http://localhost:4320/v1/opamp", null, null, null))
+    assertThatCode(() ->
+            OpampTlsConfigurer.configure(
+                builder, "http://localhost:4320/v1/opamp", null, null, null))
         .doesNotThrowAnyException();
   }
 
   @Test
   void configure_throwsForNonHttpsEndpointWhenTlsConfigured() {
     OkHttpClient.Builder builder = new OkHttpClient().newBuilder();
-    assertThatThrownBy(
-            () ->
-                OpampTlsConfigurer.configure(
-                    builder, "http://localhost:4320/v1/opamp", "ca.pem", null, null))
+    assertThatThrownBy(() ->
+            OpampTlsConfigurer.configure(
+                builder, "http://localhost:4320/v1/opamp", "ca.pem", null, null))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("https endpoints");
   }
@@ -57,10 +55,9 @@ class OpampTlsConfigurerTest {
   @Test
   void configure_throwsWhenClientKeyOrCertificateMissing() {
     OkHttpClient.Builder builder = new OkHttpClient().newBuilder();
-    assertThatThrownBy(
-            () ->
-                OpampTlsConfigurer.configure(
-                    builder, "https://localhost:4320/v1/opamp", null, "client-key.pem", null))
+    assertThatThrownBy(() ->
+            OpampTlsConfigurer.configure(
+                builder, "https://localhost:4320/v1/opamp", null, "client-key.pem", null))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("client.key")
         .hasMessageContaining("client.certificate");
@@ -72,14 +69,13 @@ class OpampTlsConfigurerTest {
     Files.write(invalidCertificate, "not a certificate".getBytes(StandardCharsets.US_ASCII));
 
     OkHttpClient.Builder builder = new OkHttpClient().newBuilder();
-    assertThatThrownBy(
-            () ->
-                OpampTlsConfigurer.configure(
-                    builder,
-                    "https://localhost:4320/v1/opamp",
-                    invalidCertificate.toString(),
-                    null,
-                    null))
+    assertThatThrownBy(() ->
+            OpampTlsConfigurer.configure(
+                builder,
+                "https://localhost:4320/v1/opamp",
+                invalidCertificate.toString(),
+                null,
+                null))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("Unable to read OpAMP certificate file");
   }
@@ -87,14 +83,13 @@ class OpampTlsConfigurerTest {
   @Test
   void configure_throwsWhenPrivateKeyFileDoesNotExist() {
     OkHttpClient.Builder builder = new OkHttpClient().newBuilder();
-    assertThatThrownBy(
-            () ->
-                OpampTlsConfigurer.configure(
-                    builder,
-                    "https://localhost:4320/v1/opamp",
-                    null,
-                    tempDir.resolve("missing-client-key.pem").toString(),
-                    tempDir.resolve("client-cert.pem").toString()))
+    assertThatThrownBy(() ->
+            OpampTlsConfigurer.configure(
+                builder,
+                "https://localhost:4320/v1/opamp",
+                null,
+                tempDir.resolve("missing-client-key.pem").toString(),
+                tempDir.resolve("client-cert.pem").toString()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("Unable to read OpAMP private key");
   }

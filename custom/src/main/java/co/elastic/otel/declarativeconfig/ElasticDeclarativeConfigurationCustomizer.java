@@ -60,15 +60,14 @@ public class ElasticDeclarativeConfigurationCustomizer
 
   @Override
   public void customize(DeclarativeConfigurationCustomizer customizer) {
-    customizer.addModelCustomizer(
-        model -> {
-          if (model == null) {
-            model = new OpenTelemetryConfigurationModel();
-          }
+    customizer.addModelCustomizer(model -> {
+      if (model == null) {
+        model = new OpenTelemetryConfigurationModel();
+      }
 
-          customizeResources(model);
-          return model;
-        });
+      customizeResources(model);
+      return model;
+    });
   }
 
   private static void customizeResources(OpenTelemetryConfigurationModel model) {
@@ -156,40 +155,37 @@ public class ElasticDeclarativeConfigurationCustomizer
     Optional.ofNullable(model.getTracerProvider())
         .map(TracerProviderModel::getProcessors)
         .orElse(Collections.emptyList())
-        .forEach(
-            processor -> {
-              Optional.ofNullable(processor.getBatch())
-                  .map(BatchSpanProcessorModel::getExporter)
-                  .ifPresent(this::addUserAgent);
-              Optional.ofNullable(processor.getSimple())
-                  .map(SimpleSpanProcessorModel::getExporter)
-                  .ifPresent(this::addUserAgent);
-            });
+        .forEach(processor -> {
+          Optional.ofNullable(processor.getBatch())
+              .map(BatchSpanProcessorModel::getExporter)
+              .ifPresent(this::addUserAgent);
+          Optional.ofNullable(processor.getSimple())
+              .map(SimpleSpanProcessorModel::getExporter)
+              .ifPresent(this::addUserAgent);
+        });
 
     // metrics
     Optional.ofNullable(model.getMeterProvider())
         .map(MeterProviderModel::getReaders)
         .orElse(Collections.emptyList())
-        .forEach(
-            reader -> {
-              Optional.ofNullable(reader.getPeriodic())
-                  .map(PeriodicMetricReaderModel::getExporter)
-                  .ifPresent(this::addUserAgent);
-            });
+        .forEach(reader -> {
+          Optional.ofNullable(reader.getPeriodic())
+              .map(PeriodicMetricReaderModel::getExporter)
+              .ifPresent(this::addUserAgent);
+        });
 
     // logs
     Optional.ofNullable(model.getLoggerProvider())
         .map(LoggerProviderModel::getProcessors)
         .orElse(Collections.emptyList())
-        .forEach(
-            processor -> {
-              Optional.ofNullable(processor.getBatch())
-                  .map(BatchLogRecordProcessorModel::getExporter)
-                  .ifPresent(this::addUserAgent);
-              Optional.ofNullable(processor.getSimple())
-                  .map(SimpleLogRecordProcessorModel::getExporter)
-                  .ifPresent(this::addUserAgent);
-            });
+        .forEach(processor -> {
+          Optional.ofNullable(processor.getBatch())
+              .map(BatchLogRecordProcessorModel::getExporter)
+              .ifPresent(this::addUserAgent);
+          Optional.ofNullable(processor.getSimple())
+              .map(SimpleLogRecordProcessorModel::getExporter)
+              .ifPresent(this::addUserAgent);
+        });
   }
 
   private void addUserAgent(@Nullable LogRecordExporterModel logExporterModel) {

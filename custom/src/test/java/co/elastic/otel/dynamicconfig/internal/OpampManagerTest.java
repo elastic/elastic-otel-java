@@ -75,7 +75,7 @@ class OpampManagerTest {
   void verifyConfigProcessing_onSuccess() throws IOException {
     AtomicReference<Map<String, String>> parsedConfig = new AtomicReference<>();
     OpampManager.CentralConfigurationProcessor processor =
-        (config) -> {
+        config -> {
           parsedConfig.set(config);
           return OpampManager.CentralConfigurationProcessor.Result.SUCCESS;
         };
@@ -118,7 +118,7 @@ class OpampManagerTest {
   @Test
   void verifyConfigProcessing_onFailure() throws IOException {
     OpampManager.CentralConfigurationProcessor processor =
-        (config) -> OpampManager.CentralConfigurationProcessor.Result.FAILURE;
+        config -> OpampManager.CentralConfigurationProcessor.Result.FAILURE;
     String centralConfigValue =
         "{\"transaction_max_spans\":\"200\",\"something_else\":\"some value\"}";
     stubFor(
@@ -149,7 +149,7 @@ class OpampManagerTest {
   @Test
   void verifyConfigProcessing_whenThereIsAParsingError() throws IOException {
     OpampManager.CentralConfigurationProcessor processor =
-        (config) -> OpampManager.CentralConfigurationProcessor.Result.FAILURE;
+        config -> OpampManager.CentralConfigurationProcessor.Result.FAILURE;
     String centralConfigValue = "{invalid:\"json\"";
     stubFor(
         any(anyUrl())
@@ -180,7 +180,7 @@ class OpampManagerTest {
   void verifyRetry_ExponentialBackoff(WireMockRuntimeInfo wmRuntimeInfo)
       throws InterruptedException {
     OpampManager.CentralConfigurationProcessor processor =
-        (config) -> OpampManager.CentralConfigurationProcessor.Result.FAILURE;
+        config -> OpampManager.CentralConfigurationProcessor.Result.FAILURE;
     stubFor(any(anyUrl()).willReturn(aResponse().withStatus(503)));
 
     // Set up manager with initial polling interval of 1 second.
@@ -217,7 +217,7 @@ class OpampManagerTest {
   void verifyClientHttpHeaders() throws IOException {
     AtomicReference<Map<String, String>> parsedConfig = new AtomicReference<>();
     OpampManager.CentralConfigurationProcessor processor =
-        (config) -> {
+        config -> {
           parsedConfig.set(config);
           return OpampManager.CentralConfigurationProcessor.Result.SUCCESS;
         };
@@ -256,10 +256,8 @@ class OpampManagerTest {
             .setCertificatePath("dummy-ca-path.pem")
             .build();
 
-    assertThatThrownBy(
-            () ->
-                opampManager.start(
-                    (config) -> OpampManager.CentralConfigurationProcessor.Result.SUCCESS))
+    assertThatThrownBy(() ->
+            opampManager.start(config -> OpampManager.CentralConfigurationProcessor.Result.SUCCESS))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("https endpoints");
   }
@@ -272,10 +270,8 @@ class OpampManagerTest {
             .setClientKeyPath("dummy-client-key.pem")
             .build();
 
-    assertThatThrownBy(
-            () ->
-                opampManager.start(
-                    (config) -> OpampManager.CentralConfigurationProcessor.Result.SUCCESS))
+    assertThatThrownBy(() ->
+            opampManager.start(config -> OpampManager.CentralConfigurationProcessor.Result.SUCCESS))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("client.key")
         .hasMessageContaining("client.certificate");

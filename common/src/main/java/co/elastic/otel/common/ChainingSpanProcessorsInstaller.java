@@ -45,20 +45,19 @@ public class ChainingSpanProcessorsInstaller implements AutoConfigurationCustomi
 
       MutableCompositeSpanProcessor exporterProcessor = new MutableCompositeSpanProcessor();
 
-      autoConfigurationCustomizer.addSpanProcessorCustomizer(
-          (spanProcessor, config) -> {
-            if (isSpanExportingProcessor(spanProcessor)) {
-              if (exporterProcessor.isEmpty()) {
-                exporterProcessor.addDelegate(spanProcessor);
-                return createProcessorChain(autoConfigs, config, exporterProcessor);
-              } else {
-                exporterProcessor.addDelegate(spanProcessor);
-                // return NOOP, because exporterProcessor is already registered
-                return SpanProcessor.composite();
-              }
-            }
-            return spanProcessor;
-          });
+      autoConfigurationCustomizer.addSpanProcessorCustomizer((spanProcessor, config) -> {
+        if (isSpanExportingProcessor(spanProcessor)) {
+          if (exporterProcessor.isEmpty()) {
+            exporterProcessor.addDelegate(spanProcessor);
+            return createProcessorChain(autoConfigs, config, exporterProcessor);
+          } else {
+            exporterProcessor.addDelegate(spanProcessor);
+            // return NOOP, because exporterProcessor is already registered
+            return SpanProcessor.composite();
+          }
+        }
+        return spanProcessor;
+      });
     }
   }
 
