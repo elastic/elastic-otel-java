@@ -97,7 +97,8 @@ public class T3ClientInstrumentation implements TypeInstrumentation {
         } catch (Throwable t) {
           // Any failure in this method is suppressed by the advice, which then has no scope for the
           // exit advice to end. What was already done must be undone here, otherwise the context
-          // stays current on the thread, the span is never ended and the call depth stays above zero,
+          // stays current on the thread, the span is never ended and the call depth stays above
+          // zero,
           // which would suppress all the following calls of the thread.
           callDepth.decrementAndGet();
           if (scope != null) {
