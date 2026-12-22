@@ -2,9 +2,7 @@ plugins {
   id("elastic-otel.library-packaging-conventions")
 }
 
-val instrumentations = listOf<String>(
-  ":instrumentation:openai-client-instrumentation:instrumentation-1.1"
-)
+val instrumentations = listOf<String>()
 
 dependencies {
   implementation(project(":common"))
